@@ -1,6 +1,7 @@
 package pe.apio.mobile.widget
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -11,10 +12,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.color.ColorProviders
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -31,15 +34,13 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.defaultWeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.material3.ColorProviders
-import androidx.glance.material3.GlanceTheme
+import androidx.glance.material3.ColorProviders as ColorProvidersM3
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -100,7 +101,7 @@ private val EsquemaOscuroWidget = darkColorScheme(
     onSurface = SobreSuperficieOscura,
     outline = ContornoOscuro,
 )
-private val ColoresWidgetRespaldo = ColorProviders(light = EsquemaClaroWidget, dark = EsquemaOscuroWidget)
+private val ColoresWidgetRespaldo: ColorProviders = ColorProvidersM3(light = EsquemaClaroWidget, dark = EsquemaOscuroWidget)
 
 /**
  * Widget "APIO Rapido": accesos directos para iniciar o repetir una ruta de
@@ -128,11 +129,24 @@ class ApioQuickWidget : GlanceAppWidget() {
     }
 }
 
-private fun accionNuevaRuta(): Action =
-    actionStartActivity<MainActivity>(parameters = actionParametersOf(ClaveAbrirHospitalesWidget to true))
+// La version de Glance en libs.versions.toml (1.1.1) solo trae el overload
+// de actionStartActivity que recibe un Intent armado a mano (no el azucar
+// generico actionStartActivity<Activity>()), por eso se construye aca con
+// LocalContext.current y se le suma NEW_TASK (el widget abre la Activity
+// desde fuera de cualquier tarea de la app).
+@Composable
+private fun accionNuevaRuta(): Action {
+    val contexto = LocalContext.current
+    val intent = Intent(contexto, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return actionStartActivity(intent, actionParametersOf(ClaveAbrirHospitalesWidget to true))
+}
 
-private fun accionRepetirRuta(destino: String): Action =
-    actionStartActivity<MainActivity>(parameters = actionParametersOf(ClaveDestinoWidget to destino))
+@Composable
+private fun accionRepetirRuta(destino: String): Action {
+    val contexto = LocalContext.current
+    val intent = Intent(contexto, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return actionStartActivity(intent, actionParametersOf(ClaveDestinoWidget to destino))
+}
 
 @Composable
 private fun ContenidoPequeno() {

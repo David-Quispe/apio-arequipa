@@ -37,7 +37,13 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    // Widget de pantalla de inicio (Jetpack Glance) + worker periodico de trafico
+    // Widget de pantalla de inicio (Jetpack Glance) + worker periodico de trafico.
+    // glance-material3 declara material3 en scope "runtime" en su pom (lo
+    // resuelve en tiempo de ejecucion, no de compilacion): hay que pedirlo
+    // aca explicitamente para poder usar GlanceTheme/ColorProviders. Es el
+    // mismo artefacto que :shared (org.jetbrains.compose.material3), asi
+    // que Gradle lo resuelve a una sola version (sin clases duplicadas).
+    implementation(libs.compose.material3)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     implementation(libs.androidx.work.runtimeKtx)
