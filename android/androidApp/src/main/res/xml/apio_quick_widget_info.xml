@@ -3,12 +3,12 @@
      usa minWidth/minHeight y los multiplos de 70dp/celda para decidir entre
      las variantes pequena (2x1), mediana (4x2, la principal) y grande (4x3). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="110dp"
-    android:minHeight="40dp"
+    android:minWidth="120dp"
+    android:minHeight="48dp"
     android:targetCellWidth="2"
     android:targetCellHeight="1"
     android:maxResizeWidth="280dp"
-    android:maxResizeHeight="220dp"
+    android:maxResizeHeight="260dp"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="1800000"
