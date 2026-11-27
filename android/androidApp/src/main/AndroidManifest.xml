@@ -27,6 +27,7 @@
         <activity
             android:exported="true"
             android:name=".MainActivity"
+            android:launchMode="singleTask"
             android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -39,6 +40,18 @@
             android:name=".servicio.SeguimientoUbicacionServicio"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Widget "APIO Rapido" (Jetpack Glance, Laboratorio 14) -->
+        <receiver
+            android:name=".widget.ApioQuickWidgetReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/apio_quick_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

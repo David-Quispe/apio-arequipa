@@ -25,6 +25,8 @@ import pe.apio.mobile.datos.room.ApioDatabase
 import pe.apio.mobile.mapa.ConfigMapa
 import pe.apio.mobile.red.RetrofitApioApi
 import pe.apio.mobile.servicio.SeguimientoUbicacionServicio
+import pe.apio.mobile.widget.ClaveAbrirHospitalesWidget
+import pe.apio.mobile.widget.ClaveDestinoWidget
 
 // Backend desplegado en la VM de Azure (NGINX + HTTPS, dominio DuckDNS):
 // funciona desde cualquier celular con datos o Wi-Fi.
@@ -46,6 +48,15 @@ class MainActivity : ComponentActivity() {
     private var ubicacionActiva by mutableStateOf(false)
     private var servicioUbicacion by mutableStateOf<SeguimientoUbicacionServicio?>(null)
     private var ligadoAlServicio = false
+
+    // Lo que pidio el widget "APIO Rapido" al abrir esta Activity (ver
+    // pe.apio.mobile.widget.ApioQuickWidget): destino a repetir o la orden de
+    // abrir el selector de hospitales para una ruta nueva. tokenPeticionWidget
+    // sube en cada peticion (incluso repetida) para que App() la note aunque
+    // el destino sea el mismo que la ultima vez.
+    private var destinoWidget by mutableStateOf<String?>(null)
+    private var abrirHospitalesWidget by mutableStateOf(false)
+    private var tokenPeticionWidget by mutableStateOf(0L)
 
     private val conexionServicio = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -74,18 +85,42 @@ class MainActivity : ComponentActivity() {
         // de local.properties); el mapa vive en :shared y la recibe por aqui.
         ConfigMapa.claveMapTiler = BuildConfig.MAPTILER_KEY
 
+        leerPeticionWidget(intent)
+
         setContent {
             App(
                 crearRepositorio = {
                     // Retrofit para la red y Room para el cache local
-                    val cache = RoomRutaCacheStore(ApioDatabase.obtener(applicationContext))
+                    val cache = RoomRutaCacheStore(applicationContext, ApioDatabase.obtener(applicationContext))
                     ApioRepository(RetrofitApioApi(API_BASE_URL), cache)
                 },
                 ubicacionReal = servicioUbicacion?.posicion,
                 ubicacionActiva = ubicacionActiva,
                 onToggleUbicacion = ::alternarSeguimientoReal,
+                destinoInicial = destinoWidget,
+                abrirSelectorHospitales = abrirHospitalesWidget,
+                tokenPeticionWidget = tokenPeticionWidget,
             )
         }
+    }
+
+    // El widget abre esta Activity con singleTask (ver AndroidManifest.xml):
+    // si ya estaba en memoria, llega aca en vez de pasar por onCreate.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        leerPeticionWidget(intent)
+    }
+
+    /** Lee los extras que puso el widget (ver ApioQuickWidget.accionNuevaRuta
+     * y accionRepetirRuta) y los deja en estado para que App() reaccione. */
+    private fun leerPeticionWidget(intent: Intent) {
+        val destino = intent.getStringExtra(ClaveDestinoWidget.name)
+        val abrirHospitales = intent.getBooleanExtra(ClaveAbrirHospitalesWidget.name, false)
+        if (destino == null && !abrirHospitales) return
+        destinoWidget = destino
+        abrirHospitalesWidget = abrirHospitales
+        tokenPeticionWidget++
     }
 
     private fun alternarSeguimientoReal() {

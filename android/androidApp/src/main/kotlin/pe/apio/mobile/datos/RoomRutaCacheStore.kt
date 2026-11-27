@@ -1,5 +1,7 @@
 package pe.apio.mobile.datos
 
+import android.content.Context
+import androidx.glance.appwidget.updateAll
 import pe.apio.mobile.datos.room.ApioDatabase
 import pe.apio.mobile.datos.room.HospitalEntity
 import pe.apio.mobile.datos.room.PuntoRuta
@@ -9,6 +11,7 @@ import pe.apio.mobile.modelo.Hospital
 import pe.apio.mobile.modelo.LatLon
 import pe.apio.mobile.modelo.Traslado
 import pe.apio.mobile.ui.EstadoRuta
+import pe.apio.mobile.widget.ApioQuickWidget
 
 /**
  * Implementacion Android de [RutaCacheStore] (declarada en el modulo
@@ -16,8 +19,11 @@ import pe.apio.mobile.ui.EstadoRuta
  * de la base de datos. La ultima ruta se guarda sin los privilegios
  * cruzados a proposito: si se usa el cache es porque no hay red, y lo que
  * importa es el camino y el ETA, no los chips de privilegio.
+ *
+ * [context] solo se usa para refrescar el widget "APIO Rapido" (ver
+ * registrarTraslado) cuando se guarda una ruta nueva en el historial.
  */
-class RoomRutaCacheStore(db: ApioDatabase) : RutaCacheStore {
+class RoomRutaCacheStore(private val context: Context, db: ApioDatabase) : RutaCacheStore {
 
     private val hospitalDao = db.hospitalDao()
     private val rutaDao = db.rutaDao()
@@ -75,6 +81,13 @@ class RoomRutaCacheStore(db: ApioDatabase) : RutaCacheStore {
                 privilegioPrincipal = traslado.privilegioPrincipal,
             ),
         )
+        // La "ultima ruta" y los accesos rapidos del widget salen de esta
+        // misma tabla (ver ApioWidgetRepository): cada ruta calculada lo
+        // actualiza. Best-effort: si Glance falla, el traslado ya quedo guardado.
+        try {
+            ApioQuickWidget().updateAll(context)
+        } catch (_: Exception) {
+        }
     }
 
     override suspend fun obtenerTraslados(limite: Int): List<Traslado> =

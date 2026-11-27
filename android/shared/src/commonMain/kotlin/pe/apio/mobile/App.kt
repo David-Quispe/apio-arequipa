@@ -96,6 +96,13 @@ fun App(
     ubicacionReal: StateFlow<PosicionGps?>? = null,
     ubicacionActiva: Boolean = false,
     onToggleUbicacion: () -> Unit = {},
+    // Lo que pidio el widget "APIO Rapido" (ver androidApp/.../widget):
+    // repetir una ruta por nombre de hospital, o abrir el selector para una
+    // nueva. tokenPeticionWidget sube en cada peticion del widget (incluso
+    // con el mismo destino) para que el LaunchedEffect de abajo la note.
+    destinoInicial: String? = null,
+    abrirSelectorHospitales: Boolean = false,
+    tokenPeticionWidget: Long = 0L,
 ) {
     // Un repositorio compartido y un ViewModel por responsabilidad (MVVM):
     // Mapa (ruta, trafico, IA, GPS), Hospitales (lista) e Historial (Room).
@@ -125,6 +132,24 @@ fun App(
     // al entrar a Historial o Perfil se leen los ultimos traslados de Room
     LaunchedEffect(pestana) {
         if (pestana == Pestana.HISTORIAL || pestana == Pestana.PERFIL) historialViewModel.recargar()
+    }
+
+    // Peticion del widget "APIO Rapido": "Nueva ruta" abre el selector, y
+    // "Repetir ultima" o un acceso directo de la lista queda pendiente hasta
+    // que la lista de hospitales termine de cargar (puede no estar lista
+    // todavia si la app se acaba de abrir desde el widget).
+    var destinoPendienteWidget by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(tokenPeticionWidget) {
+        if (tokenPeticionWidget == 0L) return@LaunchedEffect
+        if (abrirSelectorHospitales) pestana = Pestana.HOSPITALES
+        destinoPendienteWidget = destinoInicial
+    }
+    LaunchedEffect(destinoPendienteWidget, hospitalesState.hospitales) {
+        val destino = destinoPendienteWidget ?: return@LaunchedEffect
+        val hospital = hospitalesState.hospitales.find { it.nombre == destino } ?: return@LaunchedEffect
+        viewModel.seleccionarHospital(hospital)
+        pestana = Pestana.MAPA
+        destinoPendienteWidget = null
     }
 
     if (ubicacionReal != null) {
