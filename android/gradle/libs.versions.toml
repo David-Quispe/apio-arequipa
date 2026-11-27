@@ -20,6 +20,8 @@ maplibre = "13.6.1"
 retrofit = "3.0.0"
 room = "2.8.4"
 ksp = "2.3.13"
+glance = "1.2.0"
+androidxWork = "2.10.1"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -52,6 +54,9 @@ retrofit-kotlinxSerialization = { module = "com.squareup.retrofit2:converter-kot
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
+androidx-work-runtimeKtx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
