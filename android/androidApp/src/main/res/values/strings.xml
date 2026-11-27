@@ -1,3 +1,13 @@
 <resources>
     <string name="app_name">APIO</string>
+
+    <!-- Widget "APIO Rapido" (Jetpack Glance, Laboratorio 14) -->
+    <string name="widget_apio_rapido_label">APIO Rápido</string>
+    <string name="widget_apio_rapido_description">Inicia una ruta de ambulancia o repite la última en un toque, con el tráfico del corredor piloto en vivo.</string>
+    <string name="widget_nueva_ruta">Nueva ruta</string>
+    <string name="widget_repetir_ultima">Repetir última</string>
+    <string name="widget_sin_rutas">Aún no hay rutas</string>
+    <string name="widget_trafico_prefijo">Tráfico: %1$s</string>
+    <string name="widget_eta_formato">ETA %1$s</string>
+    <string name="widget_ultimas_rutas">Últimas rutas</string>
 </resources>

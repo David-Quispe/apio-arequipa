@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- previewImage del selector de widgets: una miniatura propia del diseno de
+     "APIO Rapido" (tamano mediano), no el preview generico de la plantilla. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="264dp"
+    android:height="132dp"
+    android:viewportWidth="264"
+    android:viewportHeight="132">
+    <!-- Tarjeta -->
+    <path android:fillColor="#F2F3FB" android:pathData="M0,0 H264 V132 H0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,12 h240 a12,12 0 0 1 12,12 v84 a12,12 0 0 1 -12,12 h-240 a12,12 0 0 1 -12,-12 v-84 a12,12 0 0 1 12,-12 Z" />
+    <!-- Cabecera: icono + titulo + chip de trafico -->
+    <path android:fillColor="#004790" android:pathData="M28,30 h20 v14 h-20 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M36,34 h4 v6 h-4 Z M33,37 h10 v2 h-10 Z" />
+    <path android:fillColor="#191C21" android:pathData="M58,32 h46 v6 h-46 Z" />
+    <path
+        android:fillColor="#1E8E5A"
+        android:pathData="M186,28 h66 a9,9 0 0 1 9,9 v0 a9,9 0 0 1 -9,9 h-66 a9,9 0 0 1 -9,-9 v0 a9,9 0 0 1 9,-9 Z" />
+    <!-- Ultima ruta -->
+    <path android:fillColor="#424752" android:pathData="M28,58 h150 v7 h-150 Z" />
+    <path android:fillColor="#004790" android:pathData="M28,70 h70 v10 h-70 Z" />
+    <!-- Botones -->
+    <path
+        android:fillColor="#D6E3FF"
+        android:pathData="M28,92 h108 a8,8 0 0 1 8,8 v6 a8,8 0 0 1 -8,8 h-108 a8,8 0 0 1 -8,-8 v-6 a8,8 0 0 1 8,-8 Z" />
+    <path
+        android:fillColor="#004790"
+        android:pathData="M148,92 h88 a8,8 0 0 1 8,8 v6 a8,8 0 0 1 -8,8 h-88 a8,8 0 0 1 -8,-8 v-6 a8,8 0 0 1 8,-8 Z" />
+</vector>

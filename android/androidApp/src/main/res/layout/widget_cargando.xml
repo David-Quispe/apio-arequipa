@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- initialLayout obligatorio del AppWidgetProviderInfo: lo que se ve el
+     instante en que Android agrega el widget, antes de que Glance dibuje su
+     primer contenido real (ver ApioQuickWidget.provideGlance). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F2F3FB">
+    <ProgressBar
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="center"
+        android:indeterminateTint="#004790" />
+</FrameLayout>
