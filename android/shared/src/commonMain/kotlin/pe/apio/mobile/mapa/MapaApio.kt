@@ -23,6 +23,11 @@ import pe.apio.mobile.modelo.LatLon
  * de lo que tapa la parte de abajo del mapa (la hoja de ruta), para que la
  * camara no deje la ambulancia ni la ruta escondidas detras. [oscuro] elige
  * el estilo nocturno del mapa.
+ *
+ * [traficoActivo] muestra la capa de trafico en vivo (TomTom Traffic Flow,
+ * verde/naranja/rojo) debajo de las etiquetas y de la ruta; sin clave de
+ * TomTom configurada no hace nada (ver ConfigMapa). Si los tiles fallan
+ * (sin red, cuota) se llama a [onErrorTrafico] en vez de romper el mapa.
  */
 @Composable
 expect fun MapaApio(
@@ -35,7 +40,9 @@ expect fun MapaApio(
     siguiendoCamara: Boolean = true,
     oscuro: Boolean = false,
     margenInferiorPx: Int = 0,
+    traficoActivo: Boolean = false,
     onTapMapa: (LatLon) -> Unit = {},
     onTapHospital: (Hospital) -> Unit = {},
     onCamaraMovidaPorUsuario: () -> Unit = {},
+    onErrorTrafico: () -> Unit = {},
 )

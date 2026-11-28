@@ -16,8 +16,11 @@ import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.RasterSource
+import org.maplibre.android.style.sources.TileSet
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
@@ -39,6 +42,8 @@ private const val CAPA_HOSPITALES = "hospitales-capa"
 private const val CAPA_AMBULANCIA = "ambulancia-capa"
 private const val FUENTE_AMBULANCIA_3D = "ambulancia-3d"
 private const val CAPA_AMBULANCIA_3D = "ambulancia-3d-capa"
+private const val FUENTE_TRAFICO = "trafico-tomtom"
+private const val CAPA_TRAFICO = "trafico-tomtom-capa"
 
 private const val IMAGEN_AMBULANCIA = "ambulancia"
 private const val IMAGEN_HOSPITAL_OTRO = "hosp_Otro"
@@ -97,6 +102,12 @@ private const val MAX_PUNTOS_RECORRIDO = 3000
 // Cada cuanto alterna la barra de luces de la ambulancia 3D
 private const val INTERVALO_DESTELLO_MS = 350L
 
+// TomTom actualiza el trafico cada minuto; cada tanto se recrea la fuente
+// con una marca de tiempo nueva en la URL para que no quede con tiles viejos
+// cacheados (ver recargarCapaTrafico).
+private const val INTERVALO_REFRESCO_TRAFICO_MS = 60_000L
+private const val OPACIDAD_TRAFICO = 0.75f
+
 // La camara del mapa sobrevive a que el composable salga de pantalla (cambiar
 // de pestana recrea el MapView): al volver se retoma donde estaba.
 private var camaraGuardada: CameraPosition? = null
@@ -124,6 +135,7 @@ internal class ControladorMapa(
     var alTocarMapa: (LatLon) -> Unit = {}
     var alTocarHospital: (Hospital) -> Unit = {}
     var alMoverCamaraConElDedo: () -> Unit = {}
+    var alFallarTrafico: () -> Unit = {}
 
     private var mapa: MapLibreMap? = null
     private var destruido = false
@@ -137,12 +149,19 @@ internal class ControladorMapa(
     // zoom con el que se dibujo el modelo 3D por ultima vez
     private var zoomModelo3d = -1.0
 
+    // Capa raster de trafico (TomTom): null si no hay clave configurada.
+    private var capaTrafico: RasterLayer? = null
+    // Id de la primera capa de etiquetas del estilo base, para insertar el
+    // trafico justo debajo (y no tapar los nombres de calles/avenidas).
+    private var idCapaEtiquetas: String? = null
+
     // Ultimo estado pedido por la UI
     private var hospitales: List<Hospital> = emptyList()
     private var ruta: List<LatLon> = emptyList()
     private var modoNavegacion = false
     private var siguiendoCamara = true
     private var margenInferiorPx = 0
+    private var traficoActivo = false
 
     // Ambulancia: donde esta dibujada ahora (se anima) y hacia donde va
     private var posicionDibujada = origenInicial
@@ -167,7 +186,23 @@ internal class ControladorMapa(
         }
     }
 
+    // Refresco automatico de la capa de trafico (solo corre con trafico activo)
+    private val tareaRefrescoTrafico = object : Runnable {
+        override fun run() {
+            if (destruido || !traficoActivo) return
+            recargarCapaTrafico()
+            mapView.postDelayed(this, INTERVALO_REFRESCO_TRAFICO_MS)
+        }
+    }
+
     init {
+        // A diferencia de los demas listeners (que cuelgan de MapLibreMap,
+        // disponible solo tras getMapAsync), este es del MapView: avisa de
+        // fallas de red/estilo/tiles sin tirar la app abajo. Se filtra a
+        // "con trafico activo" porque es el feature mas sensible a la red.
+        mapView.addOnDidFailLoadingMapListener {
+            if (traficoActivo) alFallarTrafico()
+        }
         mapView.getMapAsync { mapaListo ->
             if (destruido) return@getMapAsync
             mapa = mapaListo
@@ -191,12 +226,24 @@ internal class ControladorMapa(
         siguiendoCamara: Boolean,
         oscuro: Boolean,
         margenInferiorPx: Int,
+        traficoActivo: Boolean,
     ) {
         if (destruido) return
 
         if (oscuro != this.oscuro) {
             this.oscuro = oscuro
             cargarEstilo()
+        }
+
+        if (traficoActivo != this.traficoActivo) {
+            this.traficoActivo = traficoActivo
+            aplicarVisibilidadTrafico()
+            if (traficoActivo) {
+                mapView.removeCallbacks(tareaRefrescoTrafico)
+                mapView.postDelayed(tareaRefrescoTrafico, INTERVALO_REFRESCO_TRAFICO_MS)
+            } else {
+                mapView.removeCallbacks(tareaRefrescoTrafico)
+            }
         }
 
         if (hospitales != this.hospitales) {
@@ -246,6 +293,7 @@ internal class ControladorMapa(
     fun destruir() {
         destruido = true
         mapView.removeCallbacks(tareaDestello)
+        mapView.removeCallbacks(tareaRefrescoTrafico)
         animador?.cancel()
         animador = null
         mapa?.let { camaraGuardada = it.cameraPosition }
@@ -254,6 +302,7 @@ internal class ControladorMapa(
         fuenteHospitales = null
         fuenteAmbulancia = null
         fuenteAmbulancia3d = null
+        capaTrafico = null
     }
 
     // ---------------------------------------------------------- Mapa y estilo
@@ -324,6 +373,8 @@ internal class ControladorMapa(
         fuenteHospitales = null
         fuenteAmbulancia = null
         fuenteAmbulancia3d = null
+        capaTrafico = null
+        idCapaEtiquetas = null
         val oscuroPedido = oscuro
         mapa.setStyle(Style.Builder().fromUri(ConfigMapa.urlEstilo(oscuroPedido))) { estilo ->
             // si mientras cargaba se cambio otra vez de tema, este ya no sirve
@@ -355,6 +406,10 @@ internal class ControladorMapa(
     }
 
     private fun agregarFuentesYCapas(estilo: Style, oscuro: Boolean) {
+        // Antes que cualquier otra capa propia: busca la primera etiqueta del
+        // estilo base para anclar el trafico debajo de ella (ver [agregarCapaTrafico]).
+        agregarCapaTrafico(estilo, oscuro)
+
         val ruta = GeoJsonSource(FUENTE_RUTA)
         val hospitales = GeoJsonSource(FUENTE_HOSPITALES)
         val ambulancia = GeoJsonSource(FUENTE_AMBULANCIA)
@@ -436,6 +491,58 @@ internal class ControladorMapa(
         fuenteHospitales = hospitales
         fuenteAmbulancia = ambulancia
         fuenteAmbulancia3d = ambulancia3d
+    }
+
+    // ---------------------------------------------------------- Trafico (TomTom)
+
+    /**
+     * Crea (o recrea) la fuente y capa raster del trafico de TomTom. Sin
+     * clave configurada ([ConfigMapa.urlTilesTrafico] devuelve null) no hace
+     * nada: el mapa queda igual que antes de este criterio.
+     *
+     * Se inserta con [Style.addLayerBelow] justo debajo de la primera capa de
+     * tipo [SymbolLayer] del estilo base (las etiquetas de calles y lugares),
+     * para que el color del trafico se lea sobre las vias pero no tape los
+     * nombres; y como esta funcion corre antes de agregar la ruta y los
+     * hospitales, esos quedan por encima del trafico sin hacer nada mas.
+     */
+    private fun agregarCapaTrafico(estilo: Style, oscuro: Boolean) {
+        val plantilla = ConfigMapa.urlTilesTrafico(oscuro) ?: return
+        estilo.removeLayer(CAPA_TRAFICO)
+        estilo.removeSource(FUENTE_TRAFICO)
+
+        // Sello de tiempo en la URL: sin esto MapLibre podria quedarse con
+        // los tiles de la primera carga (TomTom actualiza el trafico cada
+        // minuto, pero una fuente raster ya creada no vuelve a pedir un tile
+        // que ya tiene, aunque haya pasado tiempo).
+        val url = "$plantilla&_t=${marcaDeTiempoActual()}"
+        val tileSet = TileSet("2.1.0", url).apply {
+            minZoom = 0f
+            maxZoom = 22f
+        }
+        val fuente = RasterSource(FUENTE_TRAFICO, tileSet, 256)
+        estilo.addSource(fuente)
+
+        val capa = RasterLayer(CAPA_TRAFICO, FUENTE_TRAFICO).withProperties(
+            PropertyFactory.rasterOpacity(OPACIDAD_TRAFICO),
+            PropertyFactory.visibility(if (traficoActivo) Property.VISIBLE else Property.NONE),
+        )
+        val anclaje = idCapaEtiquetas
+            ?: estilo.layers.firstOrNull { it is SymbolLayer }?.id?.also { idCapaEtiquetas = it }
+        if (anclaje != null) estilo.addLayerBelow(capa, anclaje) else estilo.addLayer(capa)
+        capaTrafico = capa
+    }
+
+    private fun aplicarVisibilidadTrafico() {
+        capaTrafico?.setProperties(
+            PropertyFactory.visibility(if (traficoActivo) Property.VISIBLE else Property.NONE),
+        )
+    }
+
+    /** Recrea la capa de trafico cada [INTERVALO_REFRESCO_TRAFICO_MS] (ver [tareaRefrescoTrafico]). */
+    private fun recargarCapaTrafico() {
+        val estilo = mapa?.style ?: return
+        agregarCapaTrafico(estilo, oscuro)
     }
 
     // ---------------------------------------------------------- Datos
@@ -648,3 +755,5 @@ internal class ControladorMapa(
 }
 
 private fun LatLon.aLatLng() = LatLng(lat, lon)
+
+private fun marcaDeTiempoActual(): Long = System.currentTimeMillis()

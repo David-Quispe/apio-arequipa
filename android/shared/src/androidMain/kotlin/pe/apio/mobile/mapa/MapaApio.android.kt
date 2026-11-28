@@ -36,9 +36,11 @@ actual fun MapaApio(
     siguiendoCamara: Boolean,
     oscuro: Boolean,
     margenInferiorPx: Int,
+    traficoActivo: Boolean,
     onTapMapa: (LatLon) -> Unit,
     onTapHospital: (Hospital) -> Unit,
     onCamaraMovidaPorUsuario: () -> Unit,
+    onErrorTrafico: () -> Unit,
 ) {
     val contexto = LocalContext.current
     val cicloDeVida = LocalLifecycleOwner.current.lifecycle
@@ -48,6 +50,7 @@ actual fun MapaApio(
     val tapMapa by rememberUpdatedState(onTapMapa)
     val tapHospital by rememberUpdatedState(onTapHospital)
     val camaraMovida by rememberUpdatedState(onCamaraMovidaPorUsuario)
+    val errorTrafico by rememberUpdatedState(onErrorTrafico)
 
     val mapView = remember {
         // MapLibre exige inicializarse antes de crear cualquier MapView
@@ -59,6 +62,7 @@ actual fun MapaApio(
             alTocarMapa = { punto -> tapMapa(punto) }
             alTocarHospital = { hospital -> tapHospital(hospital) }
             alMoverCamaraConElDedo = { camaraMovida() }
+            alFallarTrafico = { errorTrafico() }
         }
     }
 
@@ -116,6 +120,7 @@ actual fun MapaApio(
                 siguiendoCamara = siguiendoCamara,
                 oscuro = oscuro,
                 margenInferiorPx = margenInferiorPx,
+                traficoActivo = traficoActivo,
             )
         },
     )
