@@ -4,10 +4,15 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // Clave de MapTiler (teselas vectoriales del mapa). Vive en local.properties,
 // que esta en .gitignore: nunca se sube al repositorio. Si falta, la app usa
 // un estilo libre sin clave (ver ConfigMapa en :shared).
-val claveMapTiler: String = Properties().apply {
+val propiedadesLocales = Properties().apply {
     val archivo = rootDir.resolve("local.properties")
     if (archivo.exists()) archivo.inputStream().use { load(it) }
-}.getProperty("MAPTILER_KEY", "").trim()
+}
+val claveMapTiler: String = propiedadesLocales.getProperty("MAPTILER_KEY", "").trim()
+
+// Clave de TomTom (Traffic Flow Tiles), tambien en local.properties. Sin ella
+// el boton de trafico del mapa queda sin efecto (ver ConfigMapa en :shared).
+val claveTomTom: String = propiedadesLocales.getProperty("TOMTOM_KEY", "").trim()
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -48,6 +53,9 @@ dependencies {
     implementation(libs.glance.material3)
     implementation(libs.androidx.work.runtimeKtx)
 
+    // Preferencia persistida (on/off de la capa de trafico en el mapa)
+    implementation(libs.androidx.datastore.preferences)
+
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
 }
@@ -63,6 +71,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         buildConfigField("String", "MAPTILER_KEY", "\"$claveMapTiler\"")
+        buildConfigField("String", "TOMTOM_KEY", "\"$claveTomTom\"")
     }
     packaging {
         resources {
