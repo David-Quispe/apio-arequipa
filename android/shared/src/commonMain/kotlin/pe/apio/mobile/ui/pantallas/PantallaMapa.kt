@@ -27,6 +27,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import pe.apio.mobile.ia.NivelRiesgo
 import pe.apio.mobile.mapa.MapaApio
 import pe.apio.mobile.modelo.Hospital
@@ -99,6 +104,7 @@ fun PantallaMapa(
     modifier: Modifier = Modifier,
     temaOscuro: Boolean = false,
     onLlegadaVista: () -> Unit = {},
+    onToggleTrafico: () -> Unit = {},
 ) {
     val ruta = (uiState.estado as? EstadoPantalla.Exito)?.ruta
 
@@ -136,6 +142,14 @@ fun PantallaMapa(
     // Alto de la hoja inferior: el mapa lo usa para no dejar la ambulancia
     // ni la ruta escondidas detras de ella.
     var altoHojaPx by remember { mutableIntStateOf(0) }
+
+    // Aviso discreto si fallan los tiles de trafico (sin red, sin clave
+    // valida, cuota). mostrandoErrorTrafico evita encolar el mismo aviso
+    // una y otra vez mientras el problema sigue (MapaApio puede llamar al
+    // callback muchas veces por segundo).
+    val snackbarTrafico = remember { SnackbarHostState() }
+    val alcance = rememberCoroutineScope()
+    var mostrandoErrorTrafico by remember { mutableStateOf(false) }
 
     // Avisos del modo conduccion: aparecen cuando cambia el nivel de riesgo
     // (que sale del trafico en vivo) y se cierran solos.
@@ -179,11 +193,21 @@ fun PantallaMapa(
             siguiendoCamara = siguiendoCamara,
             oscuro = temaOscuro,
             margenInferiorPx = altoHojaPx,
+            traficoActivo = uiState.traficoActivo,
             // Navegando, la posicion la manda el GPS: un toque accidental en
             // el mapa no debe mover el origen ni borrar la ruta.
             onTapMapa = { punto -> if (!modoNavegacion) onTapMapa(punto) },
             onTapHospital = onTapHospital,
             onCamaraMovidaPorUsuario = { siguiendoCamara = false },
+            onErrorTrafico = {
+                if (!mostrandoErrorTrafico) {
+                    mostrandoErrorTrafico = true
+                    alcance.launch {
+                        snackbarTrafico.showSnackbar("No se pudo cargar el tráfico en vivo")
+                        mostrandoErrorTrafico = false
+                    }
+                }
+            },
         )
 
         // Aviso de arriba (llegada, o cambios de riesgo mientras se maneja):
@@ -262,25 +286,47 @@ fun PantallaMapa(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 )
             }
-            // En modo conduccion el GPS se apaga con "Terminar"
-            if (!modoNavegacion) FloatingActionButton(
-                onClick = onToggleSeguimiento,
+            // En modo conduccion estos dos se esconden (el GPS se apaga con "Terminar")
+            if (!modoNavegacion) Row(
                 modifier = Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 12.dp),
-                containerColor = if (seguimientoActivo) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                contentColor = if (seguimientoActivo) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    IconosApio.MiUbicacion,
-                    contentDescription = if (seguimientoActivo) "Apagar GPS real" else "Usar GPS real",
-                )
+                FloatingActionButton(
+                    onClick = onToggleTrafico,
+                    containerColor = if (uiState.traficoActivo) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (uiState.traficoActivo) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                ) {
+                    Icon(
+                        IconosApio.Trafico,
+                        contentDescription = if (uiState.traficoActivo) "Ocultar tráfico" else "Mostrar tráfico",
+                    )
+                }
+                FloatingActionButton(
+                    onClick = onToggleSeguimiento,
+                    containerColor = if (seguimientoActivo) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (seguimientoActivo) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                ) {
+                    Icon(
+                        IconosApio.MiUbicacion,
+                        contentDescription = if (seguimientoActivo) "Apagar GPS real" else "Usar GPS real",
+                    )
+                }
             }
             HojaRuta(
                 estado = uiState.estado,
@@ -300,6 +346,15 @@ fun PantallaMapa(
                     onCerrarRuta()
                 },
             )
+        }
+
+        // Aviso discreto de "sin tráfico en vivo": por encima de los FAB,
+        // para no quedar tapado por la hoja de ruta.
+        SnackbarHost(
+            snackbarTrafico,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp),
+        ) { datos ->
+            Snackbar(Modifier.padding(horizontal = 16.dp)) { Text(datos.visuals.message) }
         }
     }
 }

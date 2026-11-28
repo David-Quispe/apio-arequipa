@@ -8,9 +8,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pe.apio.mobile.datos.ApioRepository
+import pe.apio.mobile.datos.PreferenciasMapa
+import pe.apio.mobile.datos.PreferenciasMapaEnMemoria
 import pe.apio.mobile.ia.EvaluacionRiesgo
 import pe.apio.mobile.ia.evaluarRiesgo
 import pe.apio.mobile.mapa.siguienteRumbo
@@ -43,6 +46,8 @@ data class MapaUiState(
     // Nombre del hospital al que se acaba de llegar con el GPS real; la
     // pantalla lo anuncia y luego llama a confirmarLlegada(). null = nada.
     val llegadaA: String? = null,
+    // Capa de trafico en vivo (TomTom) del mapa, persistida con DataStore.
+    val traficoActivo: Boolean = false,
 )
 
 /** Estado de la recomendacion del LLM (Gemini, via backend). Si no esta
@@ -69,7 +74,10 @@ private fun MapaUiState.conRiesgoRecalculado(): MapaUiState {
  * observa [uiState]. Sobrevive a rotaciones, asi que ya no se pierde la ruta
  * ni se reinicia el sondeo cuando la Activity se recrea.
  */
-class MapaViewModel(private val repositorio: ApioRepository) : ViewModel() {
+class MapaViewModel(
+    private val repositorio: ApioRepository,
+    private val preferencias: PreferenciasMapa = PreferenciasMapaEnMemoria(),
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MapaUiState())
     val uiState: StateFlow<MapaUiState> = _uiState.asStateFlow()
@@ -86,9 +94,23 @@ class MapaViewModel(private val repositorio: ApioRepository) : ViewModel() {
 
     init {
         iniciarSondeo()
+        viewModelScope.launch {
+            preferencias.traficoActivo.collect { activo ->
+                _uiState.update { it.copy(traficoActivo = activo) }
+            }
+        }
     }
 
     // ---- Eventos que llegan desde la UI ----
+
+    /** FAB del mapa: prende o apaga la capa de trafico de TomTom. Se
+     * persiste con DataStore, asi que [preferencias.traficoActivo] (ver
+     * init) actualiza el estado solo cuando termine de guardarse. */
+    fun alternarTrafico() {
+        viewModelScope.launch {
+            preferencias.guardarTraficoActivo(!_uiState.value.traficoActivo)
+        }
+    }
 
     fun seleccionarHospital(hospital: Hospital) {
         rutaJob?.cancel()

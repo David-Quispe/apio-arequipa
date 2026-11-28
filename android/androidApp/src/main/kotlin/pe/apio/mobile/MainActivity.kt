@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
 import pe.apio.mobile.datos.ApioRepository
+import pe.apio.mobile.datos.DataStorePreferenciasMapa
 import pe.apio.mobile.datos.RoomRutaCacheStore
 import pe.apio.mobile.datos.room.ApioDatabase
 import pe.apio.mobile.mapa.ConfigMapa
@@ -81,9 +82,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        // La clave de MapTiler la conoce solo este modulo (BuildConfig, leida
-        // de local.properties); el mapa vive en :shared y la recibe por aqui.
+        // Las claves de MapTiler y TomTom las conoce solo este modulo
+        // (BuildConfig, leida de local.properties); el mapa vive en :shared
+        // y las recibe por aqui.
         ConfigMapa.claveMapTiler = BuildConfig.MAPTILER_KEY
+        ConfigMapa.claveTomTom = BuildConfig.TOMTOM_KEY
 
         leerPeticionWidget(intent)
 
@@ -94,6 +97,7 @@ class MainActivity : ComponentActivity() {
                     val cache = RoomRutaCacheStore(applicationContext, ApioDatabase.obtener(applicationContext))
                     ApioRepository(RetrofitApioApi(API_BASE_URL), cache)
                 },
+                crearPreferenciasMapa = { DataStorePreferenciasMapa(applicationContext) },
                 ubicacionReal = servicioUbicacion?.posicion,
                 ubicacionActiva = ubicacionActiva,
                 onToggleUbicacion = ::alternarSeguimientoReal,
