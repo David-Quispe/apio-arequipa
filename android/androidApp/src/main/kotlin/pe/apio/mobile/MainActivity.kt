@@ -43,12 +43,10 @@ private const val API_BASE_URL = "https://apio-arequipa.duckdns.org/api"
 // (10.0.2.2 es el alias del emulador hacia el localhost del host):
 // private const val API_BASE_URL = "http://10.0.2.2:8000/api"
 
-// Gateway de apio-microservicios (modo conductor, pestana "Despacho"). Con el
-// emulador, 10.0.2.2 es el localhost de tu PC donde corre `docker compose up`
-// (el HTTP sin cifrar a ese alias ya esta permitido en network_security_config).
-// En un celular real hay que apuntar a una URL accesible, por ejemplo la VM de
-// Azure detras de NGINX con HTTPS: "https://apio-arequipa.duckdns.org/gw".
-private const val GATEWAY_URL = "http://10.0.2.2:8080"
+// Gateway de apio-microservicios (modo conductor, pestana "Despacho"). Sale de
+// GATEWAY_URL en local.properties (ver build.gradle.kts): sin esa linea apunta
+// al emulador (10.0.2.2); en un celular real va la IP de la PC en el Wi-Fi.
+private val GATEWAY_URL = BuildConfig.GATEWAY_URL
 
 /**
  * Ademas de alojar el Composable [App], esta Activity es quien sabe de

@@ -14,6 +14,12 @@ val claveMapTiler: String = propiedadesLocales.getProperty("MAPTILER_KEY", "").t
 // el boton de trafico del mapa queda sin efecto (ver ConfigMapa en :shared).
 val claveTomTom: String = propiedadesLocales.getProperty("TOMTOM_KEY", "").trim()
 
+// Direccion del api-gateway de apio-microservicios (pestana "Despacho"). Por
+// defecto sirve para el emulador; para un celular real poner en
+// local.properties GATEWAY_URL=http://<IP de tu PC en el Wi-Fi>:8080
+val urlGateway: String = propiedadesLocales.getProperty("GATEWAY_URL", "").trim()
+    .ifEmpty { "http://10.0.2.2:8080" }
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
@@ -90,6 +96,7 @@ android {
         versionName = "1.0"
         buildConfigField("String", "MAPTILER_KEY", "\"$claveMapTiler\"")
         buildConfigField("String", "TOMTOM_KEY", "\"$claveTomTom\"")
+        buildConfigField("String", "GATEWAY_URL", "\"$urlGateway\"")
     }
     packaging {
         resources {
