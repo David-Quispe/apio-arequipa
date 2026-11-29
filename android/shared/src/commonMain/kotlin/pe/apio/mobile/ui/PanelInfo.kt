@@ -109,7 +109,10 @@ fun HojaRuta(
                     .fillMaxWidth()
                     .heightIn(max = 470.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                    // en modo conduccion la barra flotante esta oculta y la hoja va
+                    // al ras de la pantalla; si no, hay que dejarle sitio o sus
+                    // botones (p.ej. "Iniciar ruta") quedan tapados detras de ella
+                    .padding(start = 20.dp, end = 20.dp, bottom = if (modoNavegacion) 16.dp else 96.dp),
             ) {
                 when (estado) {
                     is EstadoPantalla.Vacio -> ContenidoVacio(trafico, expandida, onVerHospitales)

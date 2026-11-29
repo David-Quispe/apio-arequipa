@@ -93,7 +93,8 @@ fun PantallaHistorial(
 
         ExtendedFloatingActionButton(
             onClick = onNuevaEmergencia,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            // bottom = 96.dp para no quedar detras de la barra flotante
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             icon = { Icon(IconosApio.Emergencia, contentDescription = null) },
