@@ -50,3 +50,28 @@ data class TrasladoEntity(
     @ColumnInfo(name = "tiempo_s_con_trafico") val tiempoSConTrafico: Double,
     @ColumnInfo(name = "privilegio_principal") val privilegioPrincipal: String?,
 )
+
+/** Borrador del reporte prehospitalario en curso (Fase 2, voz). Una sola
+ * fila (id fijo = 1): solo hay un traslado activo a la vez. */
+@Entity(tableName = "reporte_borrador")
+data class ReporteBorradorEntity(
+    @PrimaryKey val id: Int = 1,
+    @ColumnInfo(name = "hospital_destino") val hospitalDestino: String,
+    @ColumnInfo(name = "eta_minutos") val etaMinutos: Int?,
+    @ColumnInfo(name = "edad_aproximada") val edadAproximada: String?,
+    val sexo: String?,
+    @ColumnInfo(name = "motivo_emergencia") val motivoEmergencia: String?,
+    @ColumnInfo(name = "nivel_consciencia") val nivelConsciencia: String?,
+    @ColumnInfo(name = "frecuencia_cardiaca") val frecuenciaCardiaca: String?,
+    @ColumnInfo(name = "presion_arterial") val presionArterial: String?,
+    val spo2: String?,
+    @ColumnInfo(name = "frecuencia_respiratoria") val frecuenciaRespiratoria: String?,
+    val temperatura: String?,
+    val alergias: String?,
+    @ColumnInfo(name = "medicacion_actual") val medicacionActual: String?,
+    val antecedentes: String?,
+    @ColumnInfo(name = "intervenciones_realizadas") val intervencionesRealizadas: String?,
+    @ColumnInfo(name = "hora_inicio") val horaInicio: String?,
+    @ColumnInfo(name = "campos_pendientes") val camposPendientes: List<String>,
+    val finalizado: Boolean,
+)

@@ -7,6 +7,8 @@ import pe.apio.mobile.modelo.ErrorResponse
 import pe.apio.mobile.modelo.EstablecimientosResponse
 import pe.apio.mobile.modelo.RecomendacionRequest
 import pe.apio.mobile.modelo.RecomendacionResponse
+import pe.apio.mobile.modelo.ReporteEnviadoResponse
+import pe.apio.mobile.modelo.ReportePrehospitalarioDto
 import pe.apio.mobile.modelo.RouteResponse
 import pe.apio.mobile.modelo.TrafficResponse
 import retrofit2.HttpException
@@ -56,6 +58,10 @@ class RetrofitApioApi(baseUrl: String) : ApioApi {
 
     override suspend fun obtenerRecomendacionIa(datos: RecomendacionRequest): RecomendacionResponse =
         manejarErrores("La IA no esta disponible") { servicio.obtenerRecomendacionIa(datos) }
+
+    // TODO(backend): endpoint aun no implementado, ver ApioApi.enviarReporte
+    override suspend fun enviarReporte(datos: ReportePrehospitalarioDto): ReporteEnviadoResponse =
+        manejarErrores("No se pudo enviar el reporte") { servicio.enviarReporte(datos) }
 
     override fun cerrar() {
         okHttp.dispatcher.executorService.shutdown()

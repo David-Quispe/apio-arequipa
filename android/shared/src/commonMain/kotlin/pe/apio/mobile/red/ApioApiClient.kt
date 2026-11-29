@@ -17,6 +17,8 @@ import pe.apio.mobile.modelo.ErrorResponse
 import pe.apio.mobile.modelo.EstablecimientosResponse
 import pe.apio.mobile.modelo.RecomendacionRequest
 import pe.apio.mobile.modelo.RecomendacionResponse
+import pe.apio.mobile.modelo.ReporteEnviadoResponse
+import pe.apio.mobile.modelo.ReportePrehospitalarioDto
 import pe.apio.mobile.modelo.RouteResponse
 import pe.apio.mobile.modelo.TrafficResponse
 
@@ -64,6 +66,14 @@ class ApioApiClient(private val baseUrl: String) : ApioApi {
      * nunca viaja dentro del APK. Un 503 significa "IA no disponible". */
     override suspend fun obtenerRecomendacionIa(datos: RecomendacionRequest): RecomendacionResponse = manejarErrores {
         client.post("$baseUrl/ia/recomendacion") {
+            contentType(ContentType.Application.Json)
+            setBody(datos)
+        }.body()
+    }
+
+    // TODO(backend): endpoint aun no implementado, ver ApioApi.enviarReporte
+    override suspend fun enviarReporte(datos: ReportePrehospitalarioDto): ReporteEnviadoResponse = manejarErrores {
+        client.post("$baseUrl/reportes") {
             contentType(ContentType.Application.Json)
             setBody(datos)
         }.body()

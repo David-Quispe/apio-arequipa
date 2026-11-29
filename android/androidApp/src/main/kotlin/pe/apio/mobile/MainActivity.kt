@@ -19,13 +19,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
+import com.google.firebase.Firebase
+import com.google.firebase.appcheck.appCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import com.google.firebase.initialize
 import pe.apio.mobile.datos.ApioRepository
 import pe.apio.mobile.datos.DataStorePreferenciasMapa
 import pe.apio.mobile.datos.RoomRutaCacheStore
 import pe.apio.mobile.datos.room.ApioDatabase
 import pe.apio.mobile.mapa.ConfigMapa
 import pe.apio.mobile.red.RetrofitApioApi
+import pe.apio.mobile.red.RetrofitDespachoApi
 import pe.apio.mobile.servicio.SeguimientoUbicacionServicio
+import pe.apio.mobile.voz.GeminiLiveEngine
 import pe.apio.mobile.widget.ClaveAbrirHospitalesWidget
 import pe.apio.mobile.widget.ClaveDestinoWidget
 
@@ -36,6 +42,13 @@ private const val API_BASE_URL = "https://apio-arequipa.duckdns.org/api"
 // Para desarrollo con el backend en tu PC y el emulador, usa esta otra
 // (10.0.2.2 es el alias del emulador hacia el localhost del host):
 // private const val API_BASE_URL = "http://10.0.2.2:8000/api"
+
+// Gateway de apio-microservicios (modo conductor, pestana "Despacho"). Con el
+// emulador, 10.0.2.2 es el localhost de tu PC donde corre `docker compose up`
+// (el HTTP sin cifrar a ese alias ya esta permitido en network_security_config).
+// En un celular real hay que apuntar a una URL accesible, por ejemplo la VM de
+// Azure detras de NGINX con HTTPS: "https://apio-arequipa.duckdns.org/gw".
+private const val GATEWAY_URL = "http://10.0.2.2:8080"
 
 /**
  * Ademas de alojar el Composable [App], esta Activity es quien sabe de
@@ -49,6 +62,12 @@ class MainActivity : ComponentActivity() {
     private var ubicacionActiva by mutableStateOf(false)
     private var servicioUbicacion by mutableStateOf<SeguimientoUbicacionServicio?>(null)
     private var ligadoAlServicio = false
+
+    // Permiso de microfono para el reporte prehospitalario por voz (Fase 2).
+    private var permisoMicrofono by mutableStateOf(false)
+    private val pedirPermisoMicrofono = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { concedido -> permisoMicrofono = concedido }
 
     // Lo que pidio el widget "APIO Rapido" al abrir esta Activity (ver
     // pe.apio.mobile.widget.ApioQuickWidget): destino a repetir o la orden de
@@ -88,6 +107,12 @@ class MainActivity : ComponentActivity() {
         ConfigMapa.claveMapTiler = BuildConfig.MAPTILER_KEY
         ConfigMapa.claveTomTom = BuildConfig.TOMTOM_KEY
 
+        inicializarAppCheckDeDesarrollo()
+        permisoMicrofono = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+
         leerPeticionWidget(intent)
 
         setContent {
@@ -98,6 +123,10 @@ class MainActivity : ComponentActivity() {
                     ApioRepository(RetrofitApioApi(API_BASE_URL), cache)
                 },
                 crearPreferenciasMapa = { DataStorePreferenciasMapa(applicationContext) },
+                crearDespachoApi = { RetrofitDespachoApi(GATEWAY_URL) },
+                crearMotorVoz = { GeminiLiveEngine() },
+                permisoMicrofono = permisoMicrofono,
+                onPedirPermisoMicrofono = { pedirPermisoMicrofono.launch(Manifest.permission.RECORD_AUDIO) },
                 ubicacionReal = servicioUbicacion?.posicion,
                 ubicacionActiva = ubicacionActiva,
                 onToggleUbicacion = ::alternarSeguimientoReal,
@@ -105,6 +134,27 @@ class MainActivity : ComponentActivity() {
                 abrirSelectorHospitales = abrirHospitalesWidget,
                 tokenPeticionWidget = tokenPeticionWidget,
             )
+        }
+    }
+
+    /**
+     * App Check es obligatorio para Firebase AI Logic (Gemini Live API,
+     * Fase 2) desde jul-2026. El proveedor "debug" es solo para desarrollo:
+     * imprime un token en Logcat la primera vez que hay que registrar a mano
+     * en la consola de Firebase (Security > App Check > Apps > Manage debug
+     * tokens). Sin google-services.json todavia (antes del setup de
+     * Firebase) esto no rompe nada: Firebase.initialize sin configuracion
+     * simplemente no hace nada util, y GeminiLiveEngine ya atrapa cualquier
+     * fallo al conectar.
+     */
+    private fun inicializarAppCheckDeDesarrollo() {
+        if (!BuildConfig.DEBUG) return
+        try {
+            Firebase.initialize(context = this)
+            Firebase.appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
+        } catch (_: Exception) {
+            // sin Firebase configurado todavia: la pantalla de reporte de voz
+            // se queda en EstadoSesionVoz.Error en vez de romper la app
         }
     }
 

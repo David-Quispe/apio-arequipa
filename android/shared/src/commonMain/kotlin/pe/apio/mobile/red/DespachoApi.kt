@@ -1,0 +1,29 @@
+package pe.apio.mobile.red
+
+import pe.apio.mobile.modelo.AmbulanciaDto
+import pe.apio.mobile.modelo.EmergenciaDto
+import pe.apio.mobile.modelo.SesionDespacho
+
+/** Error del backend de microservicios; [codigo] es el HTTP (0 = sin conexion). */
+class DespachoApiException(message: String, val codigo: Int = 0) : Exception(message)
+
+/**
+ * Contrato de la app con el api-gateway de apio-microservicios (login con JWT,
+ * flota y emergencias). La implementacion Android usa Retrofit
+ * (androidApp/.../red/RetrofitDespachoApi.kt). Todas las llamadas reciben el
+ * token del conductor; el backend decide con su rol que puede hacer.
+ */
+interface DespachoApi {
+    suspend fun login(email: String, password: String): SesionDespacho
+
+    /** La ambulancia asignada a este conductor (GET /api/flota/ambulancias/mia). */
+    suspend fun miAmbulancia(token: String): AmbulanciaDto
+
+    suspend fun emergencias(token: String): List<EmergenciaDto>
+
+    suspend fun actualizarUbicacion(token: String, ambulanciaId: Long, latitud: Double, longitud: Double): AmbulanciaDto
+
+    suspend fun cambiarEstado(token: String, emergenciaId: Long, estado: String): EmergenciaDto
+
+    fun cerrar() {}
+}

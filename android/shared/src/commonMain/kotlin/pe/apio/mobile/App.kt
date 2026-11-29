@@ -1,56 +1,70 @@
 package pe.apio.mobile
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import pe.apio.mobile.datos.ApioRepository
 import pe.apio.mobile.datos.PreferenciasMapa
 import pe.apio.mobile.datos.PreferenciasMapaEnMemoria
 import pe.apio.mobile.modelo.PosicionGps
+import pe.apio.mobile.navegacion.Rutas
 import pe.apio.mobile.red.ApioApiClient
+import pe.apio.mobile.red.DespachoApi
+import pe.apio.mobile.ui.EstadoPantalla
 import pe.apio.mobile.ui.IconosApio
+import pe.apio.mobile.ui.componentes.ApioBottomNav
+import pe.apio.mobile.ui.componentes.ItemNav
 import pe.apio.mobile.ui.pantallas.PantallaBienvenida
+import pe.apio.mobile.ui.pantallas.PantallaConfiguracion
+import pe.apio.mobile.ui.pantallas.PantallaDespacho
+import pe.apio.mobile.ui.pantallas.PantallaDetalleHospital
 import pe.apio.mobile.ui.pantallas.PantallaHistorial
 import pe.apio.mobile.ui.pantallas.PantallaHospitales
+import pe.apio.mobile.ui.pantallas.PantallaLogin
 import pe.apio.mobile.ui.pantallas.PantallaMapa
 import pe.apio.mobile.ui.pantallas.PantallaPerfil
+import pe.apio.mobile.ui.pantallas.PantallaReporteVoz
+import pe.apio.mobile.ui.pantallas.RolLogin
 import pe.apio.mobile.ui.theme.ApioTheme
+import pe.apio.mobile.viewmodel.DespachoViewModel
 import pe.apio.mobile.viewmodel.HistorialViewModel
 import pe.apio.mobile.viewmodel.HospitalesViewModel
 import pe.apio.mobile.viewmodel.MapaViewModel
 import pe.apio.mobile.viewmodel.RepositorioHolder
+import pe.apio.mobile.viewmodel.ReporteVozViewModel
+import pe.apio.mobile.voz.ContextoReporte
+import pe.apio.mobile.voz.VoiceReportEngine
+import pe.apio.mobile.voz.VoiceReportEngineNulo
 
 // Cuanto se ve la pantalla de bienvenida antes de desvanecerse.
 private const val DURACION_BIENVENIDA_MS = 2_300L
@@ -64,27 +78,19 @@ private const val API_BASE_URL = "https://apio-arequipa.duckdns.org/api"
 // ver network_security_config.xml para el permiso de trafico sin cifrar):
 // private const val API_BASE_URL = "http://10.0.2.2:8000/api"
 
-/** Pestanas de la barra de navegacion inferior del diseno de Figma. */
-private enum class Pestana(val titulo: String) {
-    MAPA("Mapa"),
-    HOSPITALES("Hospitales"),
-    HISTORIAL("Historial"),
-    PERFIL("Perfil"),
-}
-
-private fun Pestana.icono(): ImageVector = when (this) {
-    Pestana.MAPA -> IconosApio.Mapa
-    Pestana.HOSPITALES -> IconosApio.Hospital
-    Pestana.HISTORIAL -> IconosApio.Historial
-    Pestana.PERFIL -> IconosApio.Persona
-}
+private val itemsNavPrincipal = listOf(
+    ItemNav("Mapa", IconosApio.Mapa, Rutas.MAPA),
+    ItemNav("Hospitales", IconosApio.Hospital, Rutas.HOSPITALES),
+    ItemNav("Historial", IconosApio.Historial, Rutas.HISTORIAL),
+    ItemNav("Perfil", IconosApio.Persona, Rutas.PERFIL),
+)
 
 /**
  * La V del MVVM: dibuja el estado de [MapaViewModel], [HospitalesViewModel]
  * e [HistorialViewModel] y les avisa lo que hace el usuario. Los ViewModels
- * viven mientras la Activity, asi que cambiar de pestana no recalcula nada. El
- * unico estado propio de la vista es de interfaz pura (pestana elegida y
- * tema oscuro), que no es logica de la app.
+ * viven mientras la Activity, asi que navegar entre pantallas no recalcula
+ * nada. La navegación usa Navigation Compose (ver [pe.apio.mobile.navegacion.Rutas]);
+ * ningún ViewModel cambió de lógica por el rediseño, solo la capa de vista.
  *
  * [crearRepositorio] lo inyecta MainActivity (con Retrofit y Room ya
  * conectados); por defecto crea uno sin cache, solo para el @Preview.
@@ -106,6 +112,13 @@ fun App(
     destinoInicial: String? = null,
     abrirSelectorHospitales: Boolean = false,
     tokenPeticionWidget: Long = 0L,
+    // Backend de microservicios (modo conductor): null = no disponible (preview).
+    crearDespachoApi: () -> DespachoApi? = { null },
+    // Motor del reporte de voz (Fase 2): GeminiLiveEngine en la app real,
+    // nulo en el @Preview (:shared no depende de Firebase, Android-only).
+    crearMotorVoz: () -> VoiceReportEngine = { VoiceReportEngineNulo() },
+    permisoMicrofono: Boolean = false,
+    onPedirPermisoMicrofono: () -> Unit = {},
 ) {
     // Un repositorio compartido y un ViewModel por responsabilidad (MVVM):
     // Mapa (ruta, trafico, IA, GPS), Hospitales (lista) e Historial (Room).
@@ -113,15 +126,28 @@ fun App(
     val viewModel = viewModel { MapaViewModel(repositorio, crearPreferenciasMapa()) }
     val hospitalesViewModel = viewModel { HospitalesViewModel(repositorio) }
     val historialViewModel = viewModel { HistorialViewModel(repositorio) }
+    val despachoViewModel = viewModel { DespachoViewModel(crearDespachoApi()) }
+    val reporteVozViewModel = viewModel { ReporteVozViewModel(repositorio, crearMotorVoz()) }
+    val despachoState by despachoViewModel.uiState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val hospitalesState by hospitalesViewModel.uiState.collectAsStateWithLifecycle()
     val historialState by historialViewModel.uiState.collectAsStateWithLifecycle()
+    val reporteVozState by reporteVozViewModel.uiState.collectAsStateWithLifecycle()
 
-    var pestana by rememberSaveable { mutableStateOf(Pestana.MAPA) }
-    val temaSistemaOscuro = isSystemInDarkTheme()
-    // null = seguir al sistema; el switch de Perfil lo fija en true/false
-    var temaOscuroElegido by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val temaOscuro = temaOscuroElegido ?: temaSistemaOscuro
+    LaunchedEffect(permisoMicrofono) { reporteVozViewModel.permisoMicrofonoCambio(permisoMicrofono) }
+
+    // Reporte de voz: pantalla completa por encima de todo (no es una ruta
+    // del NavHost: es el mismo overlay sin importar en qué pestaña está el
+    // usuario), solo con ruta activa (de ahí saca el hospital destino y el
+    // ETA, sin preguntarlos). Se esconde sola si la ruta deja de existir o
+    // si Configuración apagó el reporte por voz.
+    var mostrarReporteVoz by rememberSaveable { mutableStateOf(false) }
+    val contextoReporteVoz = (uiState.estado as? EstadoPantalla.Exito)?.let { exito ->
+        ContextoReporte(
+            hospitalDestino = exito.ruta.destino.nombre,
+            etaMinutos = kotlin.math.round(exito.ruta.tiempoSConTrafico / 60).toInt().coerceAtLeast(1),
+        )
+    }
 
     // La bienvenida se muestra una sola vez por apertura de la app
     var bienvenidaVista by rememberSaveable { mutableStateOf(false) }
@@ -132,9 +158,13 @@ fun App(
         }
     }
 
+    val navController = rememberNavController()
+    val entradaActual by navController.currentBackStackEntryAsState()
+    val rutaActual = entradaActual?.destination?.route
+
     // al entrar a Historial o Perfil se leen los ultimos traslados de Room
-    LaunchedEffect(pestana) {
-        if (pestana == Pestana.HISTORIAL || pestana == Pestana.PERFIL) historialViewModel.recargar()
+    LaunchedEffect(rutaActual) {
+        if (rutaActual == Rutas.HISTORIAL || rutaActual == Rutas.PERFIL) historialViewModel.recargar()
     }
 
     // Peticion del widget "APIO Rapido": "Nueva ruta" abre el selector, y
@@ -144,14 +174,14 @@ fun App(
     var destinoPendienteWidget by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(tokenPeticionWidget) {
         if (tokenPeticionWidget == 0L) return@LaunchedEffect
-        if (abrirSelectorHospitales) pestana = Pestana.HOSPITALES
+        if (abrirSelectorHospitales) navController.navegarATab(Rutas.HOSPITALES)
         destinoPendienteWidget = destinoInicial
     }
     LaunchedEffect(destinoPendienteWidget, hospitalesState.hospitales) {
         val destino = destinoPendienteWidget ?: return@LaunchedEffect
         val hospital = hospitalesState.hospitales.find { it.nombre == destino } ?: return@LaunchedEffect
         viewModel.seleccionarHospital(hospital)
-        pestana = Pestana.MAPA
+        navController.navegarATab(Rutas.MAPA)
         destinoPendienteWidget = null
     }
 
@@ -160,46 +190,46 @@ fun App(
             ubicacionReal.collect { posicion ->
                 if (posicion != null) {
                     viewModel.actualizarUbicacionReal(posicion.punto, posicion.rumbo, posicion.velocidadMs)
+                    // modo conductor: manda la posicion al despacho (si inicio sesion)
+                    despachoViewModel.reportarUbicacion(posicion.punto.lat, posicion.punto.lon)
                 }
             }
         }
     }
 
-    ApioTheme(oscuro = temaOscuro) {
+    // Si se cerró sesión de conductor (token vencido, etc.) mientras se veía
+    // la pantalla de Despacho, se vuelve sola al login.
+    LaunchedEffect(despachoState.sesion, rutaActual) {
+        if (despachoState.sesion == null && rutaActual == Rutas.DESPACHO) {
+            navController.navigate(Rutas.LOGIN) { popUpTo(0) }
+        }
+    }
+
+    ApioTheme {
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 // Sin insets automaticos: el mapa va de borde a borde (debajo de
                 // la barra de estado) y cada pantalla maneja su propio margen.
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    NavigationBar {
-                        Pestana.entries.forEach { opcion ->
-                            NavigationBarItem(
-                                selected = pestana == opcion,
-                                onClick = { pestana = opcion },
-                                icon = { Icon(opcion.icono(), contentDescription = null) },
-                                label = { Text(opcion.titulo) },
-                            )
-                        }
-                    }
-                },
+                containerColor = MaterialTheme.colorScheme.background,
             ) { relleno ->
                 val contenido = Modifier.fillMaxSize().padding(bottom = relleno.calculateBottomPadding())
-                // las pantallas que no son el mapa llevan fondo propio, para
-                // tapar el mapa desde el primer cuadro de la transicion
-                val conFondo = contenido.background(MaterialTheme.colorScheme.background).statusBarsPadding()
-                // Cambio de pestana: la nueva entra subiendo un poco mientras aparece
-                AnimatedContent(
-                    targetState = pestana,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        (fadeIn(tween(260)) + slideInVertically(tween(260)) { alto -> alto / 18 }) togetherWith
-                            fadeOut(tween(120))
-                    },
-                    label = "pestanas",
-                ) { actual ->
-                    when (actual) {
-                        Pestana.MAPA -> PantallaMapa(
+                val conFondo = contenido.background(MaterialTheme.colorScheme.background)
+
+                NavHost(navController = navController, startDestination = Rutas.LOGIN, modifier = Modifier.fillMaxSize()) {
+                    composable(Rutas.LOGIN) {
+                        PantallaLogin(
+                            cargando = despachoState.cargando,
+                            mensajeError = despachoState.mensaje,
+                            onIngresarParamedico = {
+                                navController.navigate(Rutas.MAPA) { popUpTo(Rutas.LOGIN) { inclusive = true } }
+                            },
+                            onIngresarConductor = despachoViewModel::iniciarSesion,
+                            modifier = conFondo,
+                        )
+                    }
+                    composable(Rutas.MAPA) {
+                        PantallaMapa(
                             uiState = uiState,
                             hospitales = hospitalesState.hospitales,
                             seguimientoActivo = ubicacionActiva,
@@ -212,37 +242,118 @@ fun App(
                                 hospitalesViewModel.recargarSiHaceFalta()
                                 viewModel.seleccionarHospital(hospital)
                             },
-                            onBuscar = { pestana = Pestana.HOSPITALES },
+                            onBuscar = { navController.navegarATab(Rutas.HOSPITALES) },
                             modifier = contenido,
-                            // el mapa usa el estilo nocturno cuando la app esta en tema oscuro
-                            temaOscuro = temaOscuro,
+                            // el mapa es solo modo oscuro en el rediseno
+                            temaOscuro = true,
                             onLlegadaVista = viewModel::confirmarLlegada,
                             onToggleTrafico = viewModel::alternarTrafico,
+                            onAbrirReporteVoz = { if (uiState.reporteVozActivo) mostrarReporteVoz = true },
                         )
-                        Pestana.HOSPITALES -> PantallaHospitales(
+                    }
+                    composable(Rutas.HOSPITALES) {
+                        PantallaHospitales(
                             hospitales = hospitalesState.hospitales,
                             origen = uiState.origen,
                             estado = uiState.estado,
                             onElegir = { hospital ->
-                                viewModel.seleccionarHospital(hospital)
-                                pestana = Pestana.MAPA
+                                navController.navigate(Rutas.detalleHospital(hospital.clave()))
                             },
                             modifier = conFondo,
                         )
-                        Pestana.HISTORIAL -> PantallaHistorial(
+                    }
+                    composable(Rutas.HISTORIAL) {
+                        PantallaHistorial(
                             historial = historialState.traslados,
-                            onNuevaEmergencia = { pestana = Pestana.HOSPITALES },
-                            modifier = conFondo,
-                        )
-                        Pestana.PERFIL -> PantallaPerfil(
-                            historial = historialState.traslados,
-                            temaOscuro = temaOscuro,
-                            onCambiarTemaOscuro = { temaOscuroElegido = it },
-                            seguimientoActivo = ubicacionActiva,
-                            onToggleSeguimiento = onToggleUbicacion,
+                            onNuevaEmergencia = { navController.navegarATab(Rutas.HOSPITALES) },
                             modifier = conFondo,
                         )
                     }
+                    composable(Rutas.PERFIL) {
+                        PantallaPerfil(
+                            historial = historialState.traslados,
+                            seguimientoActivo = ubicacionActiva,
+                            onToggleSeguimiento = onToggleUbicacion,
+                            onAbrirConfiguracion = { navController.navigate(Rutas.CONFIGURACION) },
+                            modifier = conFondo,
+                        )
+                    }
+                    composable(Rutas.CONFIGURACION) {
+                        PantallaConfiguracion(
+                            uiState = uiState,
+                            onVolver = { navController.popBackStack() },
+                            onAlternarTrafico = viewModel::alternarTrafico,
+                            onAlternarMapa3D = viewModel::alternarMapa3D,
+                            onAlternarCentros = viewModel::alternarTodosLosCentros,
+                            onAlternarReporteVoz = viewModel::alternarReporteVoz,
+                            onAlternarVozAsistente = viewModel::alternarVozAsistente,
+                            onAlternarIdiomaVoz = {},
+                            onAlternarAvisoContraflujo = viewModel::alternarAvisoContraflujo,
+                            onAlternarAvisoCruceRojo = viewModel::alternarAvisoCruceRojo,
+                            onAlternarSirena = viewModel::alternarSirenaSincronizada,
+                            onAlternarAhorroDatos = viewModel::alternarAhorroDatos,
+                            modifier = conFondo,
+                        )
+                    }
+                    composable(Rutas.DESPACHO) {
+                        PantallaDespacho(
+                            estado = despachoState,
+                            disponible = despachoViewModel.disponible,
+                            seguimientoActivo = ubicacionActiva,
+                            onToggleSeguimiento = onToggleUbicacion,
+                            onIniciarSesion = despachoViewModel::iniciarSesion,
+                            onCerrarSesion = { despachoViewModel.cerrarSesion() },
+                            onActualizar = despachoViewModel::refrescar,
+                            onAvanzar = despachoViewModel::avanzar,
+                            modifier = conFondo,
+                        )
+                    }
+                    composable(
+                        Rutas.DETALLE_HOSPITAL,
+                        arguments = listOf(navArgument("codigo") { type = NavType.StringType }),
+                    ) { entrada ->
+                        val codigo = entrada.arguments?.getString("codigo")
+                        val hospital = hospitalesState.hospitales.find { it.clave() == codigo }
+                        if (hospital == null) {
+                            LaunchedEffect(Unit) { navController.popBackStack() }
+                        } else {
+                            LaunchedEffect(hospital.nombre) { viewModel.seleccionarHospital(hospital) }
+                            val camposListos = reporteVozState.reporte.valores.size
+                            PantallaDetalleHospital(
+                                hospital = hospital,
+                                origen = uiState.origen,
+                                estado = uiState.estado,
+                                camposReporteListos = camposListos,
+                                totalCamposReporte = pe.apio.mobile.voz.CampoReporte.entries.size,
+                                onVolver = { navController.popBackStack() },
+                                onIrAhora = {
+                                    if (!ubicacionActiva) onToggleUbicacion()
+                                    navController.navigate(Rutas.MAPA) {
+                                        popUpTo(Rutas.MAPA) { inclusive = true }
+                                    }
+                                },
+                                onReportePrevio = {
+                                    if (uiState.reporteVozActivo) mostrarReporteVoz = true
+                                },
+                                modifier = conFondo,
+                            )
+                        }
+                    }
+                }
+
+                // Barra flotante solo en las 4 pestañas principales, y nunca en
+                // modo conducción (ruta activa + GPS real): ahí la hoja de ruta
+                // compacta ya ocupa esa franja de abajo (ver 05 Navegación activa).
+                val enModoNavegacion = uiState.estado is EstadoPantalla.Exito && ubicacionActiva
+                if (rutaActual in Rutas.tabsPrincipales && !enModoNavegacion) {
+                    ApioBottomNav(
+                        items = itemsNavPrincipal,
+                        rutaActual = rutaActual,
+                        onSeleccionar = { item -> navController.navegarATab(item.ruta) },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .offset(y = (-14).dp),
+                    )
                 }
             }
 
@@ -254,6 +365,51 @@ fun App(
             ) {
                 PantallaBienvenida()
             }
+
+            // Reporte prehospitalario por voz (Fase 2): pantalla completa por
+            // encima de todo, como un dialogo.
+            if (mostrarReporteVoz && contextoReporteVoz != null) {
+                PantallaReporteVoz(
+                    uiState = reporteVozState,
+                    contexto = contextoReporteVoz,
+                    onPedirPermisoMicrofono = onPedirPermisoMicrofono,
+                    onIniciar = reporteVozViewModel::iniciarSesion,
+                    onEditarCampo = reporteVozViewModel::editarCampo,
+                    onCerrar = {
+                        reporteVozViewModel.salir()
+                        mostrarReporteVoz = false
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                )
+            }
+            // Si la ruta se cierra mientras se esta reportando, no tiene
+            // sentido seguir mostrando el formulario con un contexto viejo.
+            LaunchedEffect(contextoReporteVoz) {
+                if (contextoReporteVoz == null && mostrarReporteVoz) {
+                    reporteVozViewModel.salir()
+                    mostrarReporteVoz = false
+                }
+            }
         }
     }
 }
+
+/** Cambia de pestaña principal sin apilar historial (como una barra inferior
+ * de verdad): si ya estaba en esa pestaña no hace nada. Mapa es el ancla del
+ * grupo de pestañas (primer tab), así que nunca se saca del back stack. */
+private fun androidx.navigation.NavHostController.navegarATab(ruta: String) {
+    if (currentDestination?.route == ruta) return
+    navigate(ruta) {
+        popUpTo(Rutas.MAPA) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+/** Clave estable para un hospital en la ruta de navegación: el código
+ * IPRESS si existe, o un hash determinístico de nombre+posición si solo
+ * viene de OpenStreetMap (sin espacios ni símbolos: segura para una ruta). */
+private fun pe.apio.mobile.modelo.Hospital.clave(): String =
+    codigo ?: "osm${(nombre + posicion.lat + posicion.lon).hashCode()}"

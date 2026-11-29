@@ -3,6 +3,8 @@ package pe.apio.mobile.red
 import pe.apio.mobile.modelo.EstablecimientosResponse
 import pe.apio.mobile.modelo.RecomendacionRequest
 import pe.apio.mobile.modelo.RecomendacionResponse
+import pe.apio.mobile.modelo.ReporteEnviadoResponse
+import pe.apio.mobile.modelo.ReportePrehospitalarioDto
 import pe.apio.mobile.modelo.RouteResponse
 import pe.apio.mobile.modelo.TrafficResponse
 import retrofit2.http.Body
@@ -32,4 +34,8 @@ interface ApioRetrofitService {
 
     @POST("ia/recomendacion")
     suspend fun obtenerRecomendacionIa(@Body datos: RecomendacionRequest): RecomendacionResponse
+
+    // TODO(backend): endpoint aun no implementado, ver ApioApi.enviarReporte
+    @POST("reportes")
+    suspend fun enviarReporte(@Body datos: ReportePrehospitalarioDto): ReporteEnviadoResponse
 }

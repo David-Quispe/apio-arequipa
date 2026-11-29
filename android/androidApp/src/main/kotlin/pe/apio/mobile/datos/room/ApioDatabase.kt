@@ -12,8 +12,13 @@ import androidx.room.TypeConverters
  * la app siga mostrando datos cuando no hay red.
  */
 @Database(
-    entities = [HospitalEntity::class, UltimaRutaEntity::class, TrasladoEntity::class],
-    version = 1,
+    entities = [
+        HospitalEntity::class,
+        UltimaRutaEntity::class,
+        TrasladoEntity::class,
+        ReporteBorradorEntity::class,
+    ],
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(Convertidores::class)
@@ -22,6 +27,7 @@ abstract class ApioDatabase : RoomDatabase() {
     abstract fun hospitalDao(): HospitalDao
     abstract fun rutaDao(): RutaDao
     abstract fun trasladoDao(): TrasladoDao
+    abstract fun reporteBorradorDao(): ReporteBorradorDao
 
     companion object {
         // archivo distinto al apio.db del SQLiteOpenHelper anterior

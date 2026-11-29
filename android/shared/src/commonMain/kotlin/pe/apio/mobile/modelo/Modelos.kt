@@ -113,3 +113,35 @@ data class RecomendacionResponse(
     val texto: String,
     val modelo: String? = null,
 )
+
+// ---- /api/reportes (Fase 2, voz) ----
+// TODO(backend): este endpoint todavia no existe en FastAPI -- esta entrega
+// de Android no toca el backend (ver CLAUDE.md). El contrato ya queda
+// definido aca para que, cuando se implemente (tabla en PostgreSQL + GET
+// para el panel del hospital), la app funcione sin cambios de este lado.
+
+@Serializable
+data class ReportePrehospitalarioDto(
+    val destino: String,
+    @SerialName("eta_minutos") val etaMinutos: Int? = null,
+    @SerialName("edad_aproximada") val edadAproximada: String? = null,
+    val sexo: String? = null,
+    @SerialName("motivo_emergencia") val motivoEmergencia: String? = null,
+    @SerialName("nivel_consciencia") val nivelConsciencia: String? = null,
+    @SerialName("frecuencia_cardiaca") val frecuenciaCardiaca: String? = null,
+    @SerialName("presion_arterial") val presionArterial: String? = null,
+    val spo2: String? = null,
+    @SerialName("frecuencia_respiratoria") val frecuenciaRespiratoria: String? = null,
+    val temperatura: String? = null,
+    val alergias: String? = null,
+    @SerialName("medicacion_actual") val medicacionActual: String? = null,
+    val antecedentes: String? = null,
+    @SerialName("intervenciones_realizadas") val intervencionesRealizadas: String? = null,
+    @SerialName("hora_inicio") val horaInicio: String? = null,
+)
+
+@Serializable
+data class ReporteEnviadoResponse(
+    val id: String? = null,
+    val recibido: Boolean = true,
+)

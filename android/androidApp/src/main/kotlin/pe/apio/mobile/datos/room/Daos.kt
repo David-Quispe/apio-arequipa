@@ -46,3 +46,16 @@ interface TrasladoDao {
     @Query("SELECT * FROM traslados ORDER BY fecha_ms DESC LIMIT :limite")
     suspend fun obtenerRecientes(limite: Int): List<TrasladoEntity>
 }
+
+@Dao
+interface ReporteBorradorDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun guardar(borrador: ReporteBorradorEntity)
+
+    @Query("SELECT * FROM reporte_borrador WHERE id = 1 LIMIT 1")
+    suspend fun obtener(): ReporteBorradorEntity?
+
+    @Query("DELETE FROM reporte_borrador")
+    suspend fun borrar()
+}

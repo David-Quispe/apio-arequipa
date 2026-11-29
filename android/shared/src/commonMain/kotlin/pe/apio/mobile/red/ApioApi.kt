@@ -3,6 +3,8 @@ package pe.apio.mobile.red
 import pe.apio.mobile.modelo.EstablecimientosResponse
 import pe.apio.mobile.modelo.RecomendacionRequest
 import pe.apio.mobile.modelo.RecomendacionResponse
+import pe.apio.mobile.modelo.ReporteEnviadoResponse
+import pe.apio.mobile.modelo.ReportePrehospitalarioDto
 import pe.apio.mobile.modelo.RouteResponse
 import pe.apio.mobile.modelo.TrafficResponse
 
@@ -32,6 +34,18 @@ interface ApioApi {
 
     /** Recomendacion del LLM (Gemini) generada en el backend. */
     suspend fun obtenerRecomendacionIa(datos: RecomendacionRequest): RecomendacionResponse
+
+    /**
+     * Envia el reporte prehospitalario finalizado (Fase 2, voz).
+     *
+     * TODO(backend): POST /api/reportes todavia no existe en FastAPI -- esta
+     * entrega de Android no toca el backend (ver CLAUDE.md). El contrato ya
+     * queda definido aca para que, cuando se implemente el endpoint (tabla
+     * en PostgreSQL + GET para el panel del hospital), la app funcione sin
+     * tocar nada de este lado. Hasta entonces esta llamada falla (404) y el
+     * reporte se queda como borrador local en Room.
+     */
+    suspend fun enviarReporte(datos: ReportePrehospitalarioDto): ReporteEnviadoResponse
 
     /** Libera recursos de red; lo llama el ViewModel en onCleared(). */
     fun cerrar() {}

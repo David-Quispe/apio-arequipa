@@ -5,12 +5,15 @@ import androidx.glance.appwidget.updateAll
 import pe.apio.mobile.datos.room.ApioDatabase
 import pe.apio.mobile.datos.room.HospitalEntity
 import pe.apio.mobile.datos.room.PuntoRuta
+import pe.apio.mobile.datos.room.ReporteBorradorEntity
 import pe.apio.mobile.datos.room.TrasladoEntity
 import pe.apio.mobile.datos.room.UltimaRutaEntity
 import pe.apio.mobile.modelo.Hospital
 import pe.apio.mobile.modelo.LatLon
 import pe.apio.mobile.modelo.Traslado
 import pe.apio.mobile.ui.EstadoRuta
+import pe.apio.mobile.voz.CampoReporte
+import pe.apio.mobile.voz.ReportePrehospitalario
 import pe.apio.mobile.widget.ApioQuickWidget
 
 /**
@@ -28,6 +31,7 @@ class RoomRutaCacheStore(private val context: Context, db: ApioDatabase) : RutaC
     private val hospitalDao = db.hospitalDao()
     private val rutaDao = db.rutaDao()
     private val trasladoDao = db.trasladoDao()
+    private val reporteBorradorDao = db.reporteBorradorDao()
 
     override suspend fun guardarHospitales(hospitales: List<Hospital>) {
         hospitalDao.reemplazarTodos(hospitales.map { it.aEntidad() })
@@ -102,6 +106,17 @@ class RoomRutaCacheStore(private val context: Context, db: ApioDatabase) : RutaC
                 privilegioPrincipal = it.privilegioPrincipal,
             )
         }
+
+    override suspend fun guardarBorradorReporte(borrador: ReportePrehospitalario) {
+        reporteBorradorDao.guardar(borrador.aEntidad())
+    }
+
+    override suspend fun obtenerBorradorReporte(): ReportePrehospitalario? =
+        reporteBorradorDao.obtener()?.aModelo()
+
+    override suspend fun borrarBorradorReporte() {
+        reporteBorradorDao.borrar()
+    }
 }
 
 private fun Hospital.aEntidad() = HospitalEntity(
@@ -127,3 +142,50 @@ private fun HospitalEntity.aModelo() = Hospital(
     distrito = distrito,
     telefono = telefono,
 )
+
+private fun ReportePrehospitalario.aEntidad() = ReporteBorradorEntity(
+    hospitalDestino = hospitalDestino,
+    etaMinutos = etaMinutos,
+    edadAproximada = valor(CampoReporte.EDAD_APROXIMADA).ifBlank { null },
+    sexo = valor(CampoReporte.SEXO).ifBlank { null },
+    motivoEmergencia = valor(CampoReporte.MOTIVO_EMERGENCIA).ifBlank { null },
+    nivelConsciencia = valor(CampoReporte.NIVEL_CONSCIENCIA).ifBlank { null },
+    frecuenciaCardiaca = valor(CampoReporte.FRECUENCIA_CARDIACA).ifBlank { null },
+    presionArterial = valor(CampoReporte.PRESION_ARTERIAL).ifBlank { null },
+    spo2 = valor(CampoReporte.SPO2).ifBlank { null },
+    frecuenciaRespiratoria = valor(CampoReporte.FRECUENCIA_RESPIRATORIA).ifBlank { null },
+    temperatura = valor(CampoReporte.TEMPERATURA).ifBlank { null },
+    alergias = valor(CampoReporte.ALERGIAS).ifBlank { null },
+    medicacionActual = valor(CampoReporte.MEDICACION_ACTUAL).ifBlank { null },
+    antecedentes = valor(CampoReporte.ANTECEDENTES).ifBlank { null },
+    intervencionesRealizadas = valor(CampoReporte.INTERVENCIONES_REALIZADAS).ifBlank { null },
+    horaInicio = valor(CampoReporte.HORA_INICIO).ifBlank { null },
+    camposPendientes = camposPendientes.map { it.clave },
+    finalizado = finalizado,
+)
+
+private fun ReporteBorradorEntity.aModelo(): ReportePrehospitalario {
+    val valores = buildMap {
+        edadAproximada?.let { put(CampoReporte.EDAD_APROXIMADA, it) }
+        sexo?.let { put(CampoReporte.SEXO, it) }
+        motivoEmergencia?.let { put(CampoReporte.MOTIVO_EMERGENCIA, it) }
+        nivelConsciencia?.let { put(CampoReporte.NIVEL_CONSCIENCIA, it) }
+        frecuenciaCardiaca?.let { put(CampoReporte.FRECUENCIA_CARDIACA, it) }
+        presionArterial?.let { put(CampoReporte.PRESION_ARTERIAL, it) }
+        spo2?.let { put(CampoReporte.SPO2, it) }
+        frecuenciaRespiratoria?.let { put(CampoReporte.FRECUENCIA_RESPIRATORIA, it) }
+        temperatura?.let { put(CampoReporte.TEMPERATURA, it) }
+        alergias?.let { put(CampoReporte.ALERGIAS, it) }
+        medicacionActual?.let { put(CampoReporte.MEDICACION_ACTUAL, it) }
+        antecedentes?.let { put(CampoReporte.ANTECEDENTES, it) }
+        intervencionesRealizadas?.let { put(CampoReporte.INTERVENCIONES_REALIZADAS, it) }
+        horaInicio?.let { put(CampoReporte.HORA_INICIO, it) }
+    }
+    return ReportePrehospitalario(
+        hospitalDestino = hospitalDestino,
+        etaMinutos = etaMinutos,
+        valores = valores,
+        camposPendientes = camposPendientes.mapNotNull(CampoReporte::porClave).toSet(),
+        finalizado = finalizado,
+    )
+}

@@ -3,6 +3,7 @@ package pe.apio.mobile.datos
 import pe.apio.mobile.modelo.Hospital
 import pe.apio.mobile.modelo.Traslado
 import pe.apio.mobile.ui.EstadoRuta
+import pe.apio.mobile.voz.ReportePrehospitalario
 
 /**
  * Puerto de cache que implementa cada plataforma (en Android, con Room
@@ -22,4 +23,11 @@ interface RutaCacheStore {
     // historial (o un fake de tests) no este obligado a implementarlas.
     suspend fun registrarTraslado(traslado: Traslado) {}
     suspend fun obtenerTraslados(limite: Int): List<Traslado> = emptyList()
+
+    // Borrador del reporte prehospitalario en curso (Fase 2, voz). Sin
+    // implementacion por defecto: un cache que no lo soporte (o un fake de
+    // tests) no esta obligado a implementarlo.
+    suspend fun guardarBorradorReporte(borrador: ReportePrehospitalario) {}
+    suspend fun obtenerBorradorReporte(): ReportePrehospitalario? = null
+    suspend fun borrarBorradorReporte() {}
 }

@@ -9,10 +9,13 @@ import pe.apio.mobile.modelo.Hospital
 import pe.apio.mobile.modelo.LatLon
 import pe.apio.mobile.modelo.PrivilegioRuta
 import pe.apio.mobile.modelo.RecomendacionRequest
+import pe.apio.mobile.modelo.ReportePrehospitalarioDto
 import pe.apio.mobile.modelo.Traslado
 import pe.apio.mobile.red.ApioApi
 import pe.apio.mobile.red.ApioApiException
 import pe.apio.mobile.ui.EstadoRuta
+import pe.apio.mobile.voz.CampoReporte
+import pe.apio.mobile.voz.ReportePrehospitalario
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -123,6 +126,25 @@ class ApioRepository(
         }
     }
 
+    // ---- Reporte prehospitalario por voz (Fase 2) ----
+
+    /** Borrador local del reporte en curso (Room). No falla la app si el
+     * cache no esta presente (@Preview, tests): ver RutaCacheStore. */
+    suspend fun guardarBorradorReporte(reporte: ReportePrehospitalario) {
+        cache?.guardarBorradorReporte(reporte)
+    }
+
+    suspend fun obtenerBorradorReporte(): ReportePrehospitalario? = cache?.obtenerBorradorReporte()
+
+    suspend fun borrarBorradorReporte() {
+        cache?.borrarBorradorReporte()
+    }
+
+    /** Envia el reporte finalizado al backend -- ver el TODO en [ApioApi.enviarReporte]. */
+    suspend fun enviarReporte(reporte: ReportePrehospitalario) {
+        api.enviarReporte(reporte.aDto())
+    }
+
     fun cerrar() = api.cerrar()
 }
 
@@ -183,3 +205,23 @@ internal fun construirRecomendacionRequest(
 enum class OrigenDatos { SERVIDOR, CACHE, RESPALDO }
 
 data class ListaHospitales(val hospitales: List<Hospital>, val origen: OrigenDatos)
+
+/** Reporte de voz -> DTO del backend (ver TODO en ApioApi.enviarReporte). */
+internal fun ReportePrehospitalario.aDto() = ReportePrehospitalarioDto(
+    destino = hospitalDestino,
+    etaMinutos = etaMinutos,
+    edadAproximada = valor(CampoReporte.EDAD_APROXIMADA).ifBlank { null },
+    sexo = valor(CampoReporte.SEXO).ifBlank { null },
+    motivoEmergencia = valor(CampoReporte.MOTIVO_EMERGENCIA).ifBlank { null },
+    nivelConsciencia = valor(CampoReporte.NIVEL_CONSCIENCIA).ifBlank { null },
+    frecuenciaCardiaca = valor(CampoReporte.FRECUENCIA_CARDIACA).ifBlank { null },
+    presionArterial = valor(CampoReporte.PRESION_ARTERIAL).ifBlank { null },
+    spo2 = valor(CampoReporte.SPO2).ifBlank { null },
+    frecuenciaRespiratoria = valor(CampoReporte.FRECUENCIA_RESPIRATORIA).ifBlank { null },
+    temperatura = valor(CampoReporte.TEMPERATURA).ifBlank { null },
+    alergias = valor(CampoReporte.ALERGIAS).ifBlank { null },
+    medicacionActual = valor(CampoReporte.MEDICACION_ACTUAL).ifBlank { null },
+    antecedentes = valor(CampoReporte.ANTECEDENTES).ifBlank { null },
+    intervencionesRealizadas = valor(CampoReporte.INTERVENCIONES_REALIZADAS).ifBlank { null },
+    horaInicio = valor(CampoReporte.HORA_INICIO).ifBlank { null },
+)
