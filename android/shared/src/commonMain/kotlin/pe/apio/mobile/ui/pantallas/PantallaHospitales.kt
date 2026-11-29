@@ -87,8 +87,10 @@ fun PantallaHospitales(
         .map { it to distanciaLineaRectaM(origen, it.posicion) }
         .sortedBy { it.second }
 
+    Box(modifier.fillMaxSize()) {
+    pe.apio.mobile.ui.theme.FondoNervaduras(Modifier.fillMaxSize())
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -154,6 +156,7 @@ fun PantallaHospitales(
                 )
             }
         }
+    }
     }
 }
 

@@ -105,6 +105,7 @@ fun PantallaMapa(
     temaOscuro: Boolean = false,
     onLlegadaVista: () -> Unit = {},
     onToggleTrafico: () -> Unit = {},
+    onAbrirReporteVoz: () -> Unit = {},
 ) {
     val ruta = (uiState.estado as? EstadoPantalla.Exito)?.ruta
 
@@ -176,7 +177,7 @@ fun PantallaMapa(
 
     // Por defecto el mapa muestra solo los destinos con emergencia; "Todos"
     // suma los puestos y centros de salud de primer nivel (en gris).
-    var verTodos by rememberSaveable { mutableStateOf(false) }
+    var verTodos by rememberSaveable { mutableStateOf(uiState.verTodosLosCentros) }
     val totalEmergencia = remember(hospitales) { hospitales.count { it.emergencia } }
     val hospitalesMapa = remember(hospitales, verTodos) {
         if (verTodos) hospitales else hospitales.filter { it.emergencia }
@@ -194,6 +195,7 @@ fun PantallaMapa(
             oscuro = temaOscuro,
             margenInferiorPx = altoHojaPx,
             traficoActivo = uiState.traficoActivo,
+            tresDActivo = uiState.mapa3DActivo,
             // Navegando, la posicion la manda el GPS: un toque accidental en
             // el mapa no debe mover el origen ni borrar la ruta.
             onTapMapa = { punto -> if (!modoNavegacion) onTapMapa(punto) },
@@ -345,6 +347,9 @@ fun PantallaMapa(
                     onToggleSeguimiento()
                     onCerrarRuta()
                 },
+                onAbrirReporteVoz = onAbrirReporteVoz,
+                avisoContraflujo = uiState.avisoContraflujo,
+                avisoCruceRojo = uiState.avisoCruceRojo,
             )
         }
 

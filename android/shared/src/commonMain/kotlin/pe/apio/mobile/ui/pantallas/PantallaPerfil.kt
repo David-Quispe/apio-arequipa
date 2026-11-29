@@ -5,6 +5,7 @@ import pe.apio.mobile.ui.HaloPulsante
 import pe.apio.mobile.ui.entradaSuave
 import pe.apio.mobile.ui.numeroAnimado
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,10 +47,9 @@ import pe.apio.mobile.ui.minutosCortos
 @Composable
 fun PantallaPerfil(
     historial: List<Traslado>,
-    temaOscuro: Boolean,
-    onCambiarTemaOscuro: (Boolean) -> Unit,
     seguimientoActivo: Boolean,
     onToggleSeguimiento: () -> Unit,
+    onAbrirConfiguracion: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -61,6 +61,8 @@ fun PantallaPerfil(
         Text("Perfil", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(20.dp))
 
+        Box(Modifier.fillMaxWidth()) {
+        pe.apio.mobile.ui.theme.FondoNervaduras(Modifier.fillMaxWidth().height(180.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
                 // con el GPS prendido la unidad "late": se nota que esta en servicio
@@ -68,7 +70,10 @@ fun PantallaPerfil(
                     HaloPulsante(MaterialTheme.colorScheme.primary, Modifier.size(136.dp))
                 }
                 Box(
-                    Modifier.size(96.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+                    Modifier.size(96.dp).background(
+                        MaterialTheme.colorScheme.primary,
+                        pe.apio.mobile.ui.theme.ApioShapes.avatar,
+                    ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -114,6 +119,7 @@ fun PantallaPerfil(
                 }
             }
         }
+        }
 
         Spacer(Modifier.height(20.dp))
         val promedioS = if (historial.isEmpty()) 0.0 else historial.map { it.tiempoSConTrafico }.average()
@@ -142,10 +148,6 @@ fun PantallaPerfil(
             modifier = Modifier.fillMaxWidth().entradaSuave(3),
         ) {
             Column {
-                FilaAjuste(IconosApio.ModoOscuro, "Tema oscuro", "Colores oscuros para turnos de noche") {
-                    Switch(checked = temaOscuro, onCheckedChange = onCambiarTemaOscuro)
-                }
-                HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 FilaAjuste(
                     IconosApio.MiUbicacion,
                     "Seguimiento GPS real",
@@ -155,6 +157,16 @@ fun PantallaPerfil(
                 }
                 HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 FilaAjuste(IconosApio.Ia, "Recomendaciones con IA", "Google Gemini a través del backend de APIO") {}
+                HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().clickable(onClick = onAbrirConfiguracion).padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(IconosApio.Hospital, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(16.dp))
+                    Text("Configuración", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
 
