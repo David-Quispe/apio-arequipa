@@ -146,6 +146,7 @@ fun App(
         ContextoReporte(
             hospitalDestino = exito.ruta.destino.nombre,
             etaMinutos = kotlin.math.round(exito.ruta.tiempoSConTrafico / 60).toInt().coerceAtLeast(1),
+            vozId = uiState.vozReporteId,
         )
     }
 
@@ -293,7 +294,7 @@ fun App(
                             onAlternarCentros = viewModel::alternarTodosLosCentros,
                             onAlternarReporteVoz = viewModel::alternarReporteVoz,
                             onAlternarVozAsistente = viewModel::alternarVozAsistente,
-                            onAlternarIdiomaVoz = {},
+                            onElegirVozReporte = viewModel::elegirVozReporte,
                             onAlternarAvisoContraflujo = viewModel::alternarAvisoContraflujo,
                             onAlternarAvisoCruceRojo = viewModel::alternarAvisoCruceRojo,
                             onAlternarSirena = viewModel::alternarSirenaSincronizada,

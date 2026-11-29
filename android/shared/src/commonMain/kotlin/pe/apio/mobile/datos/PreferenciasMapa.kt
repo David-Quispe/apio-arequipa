@@ -33,6 +33,10 @@ interface PreferenciasMapa {
     val vozAsistenteActivo: Flow<Boolean>
     suspend fun guardarVozAsistenteActivo(activo: Boolean)
 
+    /** Voz prebuilt de Gemini Live para el reporte por voz (ver VocesDisponibles). */
+    val vozReporteId: Flow<String>
+    suspend fun guardarVozReporteId(id: String)
+
     // ---- Privilegios legales: estos tres solo se persisten y, los dos
     // primeros, filtran los chips de privilegio ya calculados por el
     // backend (ver conExcepciones en pe.apio.mobile.ui.PanelInfo). No hay
@@ -74,6 +78,10 @@ class PreferenciasMapaEnMemoria : PreferenciasMapa {
     private val estadoVozAsistente = flag(true)
     override val vozAsistenteActivo: Flow<Boolean> = estadoVozAsistente.asStateFlow()
     override suspend fun guardarVozAsistenteActivo(activo: Boolean) { estadoVozAsistente.value = activo }
+
+    private val estadoVozReporteId = MutableStateFlow(pe.apio.mobile.voz.VocesDisponibles.PORDEFECTO)
+    override val vozReporteId: Flow<String> = estadoVozReporteId.asStateFlow()
+    override suspend fun guardarVozReporteId(id: String) { estadoVozReporteId.value = id }
 
     private val estadoAvisoContraflujo = flag(true)
     override val avisoContraflujo: Flow<Boolean> = estadoAvisoContraflujo.asStateFlow()

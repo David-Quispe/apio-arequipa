@@ -11,8 +11,24 @@ enum class Hablante { PARAMEDICO, ASISTENTE }
 data class TurnoTranscripcion(val hablante: Hablante, val texto: String)
 
 /** Datos de la ruta activa que el reporte copia sin preguntar (ver
- * [ReportePrehospitalario.hospitalDestino] y [ReportePrehospitalario.etaMinutos]). */
-data class ContextoReporte(val hospitalDestino: String, val etaMinutos: Int)
+ * [ReportePrehospitalario.hospitalDestino] y [ReportePrehospitalario.etaMinutos]).
+ * [vozId] es la voz prebuilt de Gemini Live elegida en Configuracion (ver
+ * [VocesDisponibles]); los motores que no la usan (ClassicPipelineEngine, el
+ * nulo) la ignoran sin problema. */
+data class ContextoReporte(
+    val hospitalDestino: String,
+    val etaMinutos: Int,
+    val vozId: String = VocesDisponibles.PORDEFECTO,
+)
+
+/** Voces prebuilt de Gemini Live (ver developer.android.com/ai/gemini/live) que
+ * se ofrecen en Configuracion. Son solo timbres distintos: el modelo siempre
+ * responde en el idioma en que le hablan, asi que no hay una voz "en español"
+ * separada -- no existe tal configuracion en la API. */
+object VocesDisponibles {
+    const val PORDEFECTO = "Fenrir"
+    val lista = listOf("Fenrir", "Puck", "Kore", "Aoede", "Charon")
+}
 
 /** Estado de la sesion de voz, para que la pantalla sepa que mostrar. */
 sealed interface EstadoSesionVoz {

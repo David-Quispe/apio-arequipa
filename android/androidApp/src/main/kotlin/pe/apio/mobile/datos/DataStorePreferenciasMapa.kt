@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import pe.apio.mobile.voz.VocesDisponibles
 
 // Un solo DataStore para todas las preferencias simples de la app.
 private val Context.dataStorePreferencias by preferencesDataStore(name = "apio_preferencias")
@@ -20,6 +22,7 @@ private val CLAVE_AVISO_CONTRAFLUJO = booleanPreferencesKey("aviso_contraflujo")
 private val CLAVE_AVISO_CRUCE_ROJO = booleanPreferencesKey("aviso_cruce_rojo")
 private val CLAVE_SIRENA_SINCRONIZADA = booleanPreferencesKey("sirena_sincronizada")
 private val CLAVE_AHORRO_DATOS = booleanPreferencesKey("ahorro_datos")
+private val CLAVE_VOZ_REPORTE_ID = stringPreferencesKey("voz_reporte_id")
 
 /**
  * Implementacion Android de [PreferenciasMapa] (declarada en el modulo
@@ -60,4 +63,10 @@ class DataStorePreferenciasMapa(private val context: Context) : PreferenciasMapa
 
     override val ahorroDatos = flag(CLAVE_AHORRO_DATOS, false)
     override suspend fun guardarAhorroDatos(activo: Boolean) = guardar(CLAVE_AHORRO_DATOS, activo)
+
+    override val vozReporteId: Flow<String> =
+        context.dataStorePreferencias.data.map { it[CLAVE_VOZ_REPORTE_ID] ?: VocesDisponibles.PORDEFECTO }
+    override suspend fun guardarVozReporteId(id: String) {
+        context.dataStorePreferencias.edit { it[CLAVE_VOZ_REPORTE_ID] = id }
+    }
 }

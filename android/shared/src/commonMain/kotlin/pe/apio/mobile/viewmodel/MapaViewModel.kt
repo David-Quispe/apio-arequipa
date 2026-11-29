@@ -59,6 +59,7 @@ data class MapaUiState(
     val avisoCruceRojo: Boolean = true,
     val sirenaSincronizada: Boolean = false,
     val ahorroDatos: Boolean = false,
+    val vozReporteId: String = pe.apio.mobile.voz.VocesDisponibles.PORDEFECTO,
 )
 
 /** Estado de la recomendacion del LLM (Gemini, via backend). Si no esta
@@ -138,6 +139,9 @@ class MapaViewModel(
         viewModelScope.launch {
             preferencias.ahorroDatos.collect { activo -> _uiState.update { it.copy(ahorroDatos = activo) } }
         }
+        viewModelScope.launch {
+            preferencias.vozReporteId.collect { id -> _uiState.update { it.copy(vozReporteId = id) } }
+        }
     }
 
     // ---- Eventos que llegan desde la UI ----
@@ -191,9 +195,15 @@ class MapaViewModel(
         viewModelScope.launch { preferencias.guardarSirenaSincronizada(!_uiState.value.sirenaSincronizada) }
     }
 
-    /** Switch "Ahorro de datos": persistido, sin efecto real todavía (ver informe final). */
+    /** Switch "Ahorro de datos": con esto activo, el sondeo de tráfico/ETA
+     * (ver [iniciarSondeo]) espera 3 veces más entre pedidos. */
     fun alternarAhorroDatos() {
         viewModelScope.launch { preferencias.guardarAhorroDatos(!_uiState.value.ahorroDatos) }
+    }
+
+    /** Selector "Idioma de voz" (en realidad, timbre) de Configuración. */
+    fun elegirVozReporte(id: String) {
+        viewModelScope.launch { preferencias.guardarVozReporteId(id) }
     }
 
     fun seleccionarHospital(hospital: Hospital) {
@@ -382,7 +392,8 @@ class MapaViewModel(
                 }
 
                 refrescarRutaActiva()
-                delay(TRAFICO_INTERVALO_MS)
+                val espera = if (_uiState.value.ahorroDatos) TRAFICO_INTERVALO_MS * 3 else TRAFICO_INTERVALO_MS
+                delay(espera)
             }
         }
     }

@@ -129,7 +129,7 @@ class GeminiLiveEngine : VoiceReportEngine {
                     modelName = MODELO_LIVE,
                     generationConfig = liveGenerationConfig {
                         responseModality = ResponseModality.AUDIO
-                        speechConfig = SpeechConfig(voice = Voice("FENRIR"))
+                        speechConfig = SpeechConfig(voice = Voice(contexto.vozId))
                         inputAudioTranscription = AudioTranscriptionConfig()
                         outputAudioTranscription = AudioTranscriptionConfig()
                     },
