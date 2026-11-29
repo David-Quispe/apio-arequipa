@@ -1,8 +1,10 @@
 package pe.apio.mobile
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
@@ -25,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -217,7 +220,43 @@ fun App(
                 val contenido = Modifier.fillMaxSize().padding(bottom = relleno.calculateBottomPadding())
                 val conFondo = contenido.background(MaterialTheme.colorScheme.background)
 
-                NavHost(navController = navController, startDestination = Rutas.LOGIN, modifier = Modifier.fillMaxSize()) {
+                NavHost(
+                    navController = navController,
+                    startDestination = Rutas.LOGIN,
+                    modifier = Modifier.fillMaxSize(),
+                    // Entre las 4 pestañas principales se funde (son pares, no
+                    // hay una jerarquía izquierda/derecha); al entrar a una
+                    // pantalla hija (Detalle, Configuración, Login->Mapa) se
+                    // desliza como una navegación normal.
+                    enterTransition = {
+                        if (esCambioDeTab(this)) fadeIn(tween(200))
+                        else {
+                            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300)) +
+                                fadeIn(tween(300))
+                        }
+                    },
+                    exitTransition = {
+                        if (esCambioDeTab(this)) fadeOut(tween(150))
+                        else {
+                            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(300)) +
+                                fadeOut(tween(150))
+                        }
+                    },
+                    popEnterTransition = {
+                        if (esCambioDeTab(this)) fadeIn(tween(200))
+                        else {
+                            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300)) +
+                                fadeIn(tween(300))
+                        }
+                    },
+                    popExitTransition = {
+                        if (esCambioDeTab(this)) fadeOut(tween(150))
+                        else {
+                            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(300)) +
+                                fadeOut(tween(150))
+                        }
+                    },
+                ) {
                     composable(Rutas.LOGIN) {
                         PantallaLogin(
                             cargando = despachoState.cargando,
@@ -413,6 +452,15 @@ private fun androidx.navigation.NavHostController.navegarATab(ruta: String) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/** true si la transición es entre dos de las 4 pestañas principales (Mapa,
+ * Hospitales, Historial, Perfil): esas se funden entre sí; el resto (abrir
+ * un detalle, Configuración, el login inicial) se desliza como push normal. */
+private fun esCambioDeTab(scope: AnimatedContentTransitionScope<NavBackStackEntry>): Boolean {
+    val desde = scope.initialState.destination.route
+    val hacia = scope.targetState.destination.route
+    return desde in Rutas.tabsPrincipales && hacia in Rutas.tabsPrincipales
 }
 
 /** Clave estable para un hospital en la ruta de navegación: el código
