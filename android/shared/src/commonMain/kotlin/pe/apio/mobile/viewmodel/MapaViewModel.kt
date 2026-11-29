@@ -48,6 +48,17 @@ data class MapaUiState(
     val llegadaA: String? = null,
     // Capa de trafico en vivo (TomTom) del mapa, persistida con DataStore.
     val traficoActivo: Boolean = false,
+    // Camara inclinada (pitch) tambien en modo planificacion, no solo al navegar.
+    val mapa3DActivo: Boolean = false,
+    // Mostrar centros de salud sin emergencia ademas de los hospitales.
+    val verTodosLosCentros: Boolean = false,
+    // ---- Ajustes de Configuracion (persistidos con DataStore) ----
+    val reporteVozActivo: Boolean = true,
+    val vozAsistenteActivo: Boolean = true,
+    val avisoContraflujo: Boolean = true,
+    val avisoCruceRojo: Boolean = true,
+    val sirenaSincronizada: Boolean = false,
+    val ahorroDatos: Boolean = false,
 )
 
 /** Estado de la recomendacion del LLM (Gemini, via backend). Si no esta
@@ -99,6 +110,34 @@ class MapaViewModel(
                 _uiState.update { it.copy(traficoActivo = activo) }
             }
         }
+        viewModelScope.launch {
+            preferencias.mapa3DActivo.collect { activo ->
+                _uiState.update { it.copy(mapa3DActivo = activo) }
+            }
+        }
+        viewModelScope.launch {
+            preferencias.verTodosLosCentros.collect { activo ->
+                _uiState.update { it.copy(verTodosLosCentros = activo) }
+            }
+        }
+        viewModelScope.launch {
+            preferencias.reporteVozActivo.collect { activo -> _uiState.update { it.copy(reporteVozActivo = activo) } }
+        }
+        viewModelScope.launch {
+            preferencias.vozAsistenteActivo.collect { activo -> _uiState.update { it.copy(vozAsistenteActivo = activo) } }
+        }
+        viewModelScope.launch {
+            preferencias.avisoContraflujo.collect { activo -> _uiState.update { it.copy(avisoContraflujo = activo) } }
+        }
+        viewModelScope.launch {
+            preferencias.avisoCruceRojo.collect { activo -> _uiState.update { it.copy(avisoCruceRojo = activo) } }
+        }
+        viewModelScope.launch {
+            preferencias.sirenaSincronizada.collect { activo -> _uiState.update { it.copy(sirenaSincronizada = activo) } }
+        }
+        viewModelScope.launch {
+            preferencias.ahorroDatos.collect { activo -> _uiState.update { it.copy(ahorroDatos = activo) } }
+        }
     }
 
     // ---- Eventos que llegan desde la UI ----
@@ -110,6 +149,51 @@ class MapaViewModel(
         viewModelScope.launch {
             preferencias.guardarTraficoActivo(!_uiState.value.traficoActivo)
         }
+    }
+
+    /** Switch "Mapa 3D" de Configuración: inclina la cámara también en modo
+     * planificación (en navegación ya se inclina sola, sin este ajuste). */
+    fun alternarMapa3D() {
+        viewModelScope.launch {
+            preferencias.guardarMapa3DActivo(!_uiState.value.mapa3DActivo)
+        }
+    }
+
+    /** Switch "Centros de salud" de Configuración (y chip "Todos" del mapa). */
+    fun alternarTodosLosCentros() {
+        viewModelScope.launch {
+            preferencias.guardarVerTodosLosCentros(!_uiState.value.verTodosLosCentros)
+        }
+    }
+
+    /** Switch "Reporte por voz" de Configuración: habilita/oculta el botón de micrófono. */
+    fun alternarReporteVoz() {
+        viewModelScope.launch { preferencias.guardarReporteVozActivo(!_uiState.value.reporteVozActivo) }
+    }
+
+    /** Switch "Voz del asistente" de Configuración: silencia los avisos hablados del modo conducción. */
+    fun alternarVozAsistente() {
+        viewModelScope.launch { preferencias.guardarVozAsistenteActivo(!_uiState.value.vozAsistenteActivo) }
+    }
+
+    /** Switch "Aviso de contraflujo": oculta ese chip de privilegio en la hoja de ruta. */
+    fun alternarAvisoContraflujo() {
+        viewModelScope.launch { preferencias.guardarAvisoContraflujo(!_uiState.value.avisoContraflujo) }
+    }
+
+    /** Switch "Aviso de cruce en rojo": oculta ese chip de privilegio en la hoja de ruta. */
+    fun alternarAvisoCruceRojo() {
+        viewModelScope.launch { preferencias.guardarAvisoCruceRojo(!_uiState.value.avisoCruceRojo) }
+    }
+
+    /** Switch "Sirena sincronizada": persistido, sin hardware que sincronizar todavía (ver informe final). */
+    fun alternarSirenaSincronizada() {
+        viewModelScope.launch { preferencias.guardarSirenaSincronizada(!_uiState.value.sirenaSincronizada) }
+    }
+
+    /** Switch "Ahorro de datos": persistido, sin efecto real todavía (ver informe final). */
+    fun alternarAhorroDatos() {
+        viewModelScope.launch { preferencias.guardarAhorroDatos(!_uiState.value.ahorroDatos) }
     }
 
     fun seleccionarHospital(hospital: Hospital) {

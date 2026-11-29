@@ -37,6 +37,7 @@ actual fun MapaApio(
     oscuro: Boolean,
     margenInferiorPx: Int,
     traficoActivo: Boolean,
+    tresDActivo: Boolean,
     onTapMapa: (LatLon) -> Unit,
     onTapHospital: (Hospital) -> Unit,
     onCamaraMovidaPorUsuario: () -> Unit,
@@ -121,6 +122,7 @@ actual fun MapaApio(
                 oscuro = oscuro,
                 margenInferiorPx = margenInferiorPx,
                 traficoActivo = traficoActivo,
+                tresDActivo = tresDActivo,
             )
         },
     )

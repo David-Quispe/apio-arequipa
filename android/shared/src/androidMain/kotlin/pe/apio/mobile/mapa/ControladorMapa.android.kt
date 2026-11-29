@@ -80,6 +80,10 @@ private const val COLOR_RECORRIDO_DIA = "#94A3B8"
 private const val COLOR_RECORRIDO_NOCHE = "#64748B"
 
 private const val ZOOM_INICIAL = 13.0
+
+// Ajuste "Mapa 3D" de Configuracion: inclinacion moderada en modo
+// planificacion (en navegacion ya se usa INCLINACION_NAVEGACION, mas fuerte).
+private const val INCLINACION_3D_PLANO = 45.0
 private const val ZOOM_NAVEGACION = 17.0
 private const val INCLINACION_NAVEGACION = 55.0
 
@@ -162,6 +166,7 @@ internal class ControladorMapa(
     private var siguiendoCamara = true
     private var margenInferiorPx = 0
     private var traficoActivo = false
+    private var tresDActivo = false
 
     // Ambulancia: donde esta dibujada ahora (se anima) y hacia donde va
     private var posicionDibujada = origenInicial
@@ -227,6 +232,7 @@ internal class ControladorMapa(
         oscuro: Boolean,
         margenInferiorPx: Int,
         traficoActivo: Boolean,
+        tresDActivo: Boolean,
     ) {
         if (destruido) return
 
@@ -244,6 +250,11 @@ internal class ControladorMapa(
             } else {
                 mapView.removeCallbacks(tareaRefrescoTrafico)
             }
+        }
+
+        if (tresDActivo != this.tresDActivo) {
+            this.tresDActivo = tresDActivo
+            if (!modoNavegacion) camaraPlana()
         }
 
         if (hospitales != this.hospitales) {
@@ -324,7 +335,11 @@ internal class ControladorMapa(
             // se retoma plana: si corresponde, actualizar() vuelve a inclinarla
             CameraPosition.Builder(guardada).tilt(0.0).bearing(0.0).padding(0.0, 0.0, 0.0, 0.0).build()
         } else {
-            CameraPosition.Builder().target(posicionDibujada.aLatLng()).zoom(ZOOM_INICIAL).build()
+            CameraPosition.Builder()
+                .target(posicionDibujada.aLatLng())
+                .zoom(ZOOM_INICIAL)
+                .tilt(if (tresDActivo) INCLINACION_3D_PLANO else 0.0)
+                .build()
         }
 
         mapa.addOnMapClickListener { punto ->
@@ -738,7 +753,7 @@ internal class ControladorMapa(
     private fun camaraPlana() {
         val mapa = mapa ?: return
         val posicion = CameraPosition.Builder(mapa.cameraPosition)
-            .tilt(0.0)
+            .tilt(if (tresDActivo) INCLINACION_3D_PLANO else 0.0)
             .bearing(0.0)
             .padding(0.0, 0.0, 0.0, 0.0)
             .build()

@@ -85,6 +85,9 @@ fun HojaRuta(
     modifier: Modifier = Modifier,
     modoNavegacion: Boolean = false,
     onTerminar: () -> Unit = {},
+    onAbrirReporteVoz: () -> Unit = {},
+    avisoContraflujo: Boolean = true,
+    avisoCruceRojo: Boolean = true,
 ) {
     var expandida by rememberSaveable { mutableStateOf(false) }
     // al empezar a navegar la hoja arranca compacta, aunque estuviera abierta
@@ -114,15 +117,16 @@ fun HojaRuta(
                     is EstadoPantalla.Error -> ContenidoError(estado, onCerrar, onReintentar)
                     is EstadoPantalla.Exito -> if (modoNavegacion) {
                         ContenidoNavegacion(
-                            ruta = estado.ruta,
+                            ruta = estado.ruta.conAvisosFiltrados(avisoContraflujo, avisoCruceRojo),
                             riesgo = riesgo,
                             recomendacion = recomendacion,
                             trafico = trafico,
                             expandida = expandida,
                             onTerminar = onTerminar,
+                            onAbrirReporteVoz = onAbrirReporteVoz,
                         )
                     } else ContenidoRuta(
-                        ruta = estado.ruta,
+                        ruta = estado.ruta.conAvisosFiltrados(avisoContraflujo, avisoCruceRojo),
                         riesgo = riesgo,
                         recomendacion = recomendacion,
                         trafico = trafico,
@@ -131,6 +135,7 @@ fun HojaRuta(
                         onToggleSeguimiento = onToggleSeguimiento,
                         onCerrar = onCerrar,
                         onVerDetalles = { expandida = true },
+                        onAbrirReporteVoz = onAbrirReporteVoz,
                     )
                 }
             }
@@ -286,6 +291,7 @@ private fun ContenidoRuta(
     onToggleSeguimiento: () -> Unit,
     onCerrar: () -> Unit,
     onVerDetalles: () -> Unit,
+    onAbrirReporteVoz: () -> Unit,
 ) {
     // ETA grande + chip de trafico
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -370,6 +376,10 @@ private fun ContenidoRuta(
             Text(if (seguimientoActivo) "Detener seguimiento" else "Iniciar ruta")
         }
         Spacer(Modifier.width(12.dp))
+        FilledTonalIconButton(onClick = onAbrirReporteVoz, modifier = Modifier.size(56.dp)) {
+            Icon(IconosApio.Microfono, contentDescription = "Reporte prehospitalario por voz")
+        }
+        Spacer(Modifier.width(12.dp))
         FilledTonalIconButton(onClick = onCerrar, modifier = Modifier.size(56.dp)) {
             Icon(IconosApio.Cerrar, contentDescription = "Cerrar ruta")
         }
@@ -412,6 +422,7 @@ private fun ContenidoNavegacion(
     trafico: List<AvenidaTrafico>,
     expandida: Boolean,
     onTerminar: () -> Unit,
+    onAbrirReporteVoz: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -443,7 +454,11 @@ private fun ContenidoNavegacion(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(8.dp))
+        FilledTonalIconButton(onClick = onAbrirReporteVoz, modifier = Modifier.size(56.dp)) {
+            Icon(IconosApio.Microfono, contentDescription = "Reporte prehospitalario por voz")
+        }
+        Spacer(Modifier.width(8.dp))
         // 64 dp de alto: se tiene que poder tocar sin apuntar
         Button(
             onClick = onTerminar,
@@ -485,6 +500,20 @@ private fun ContenidoNavegacion(
         Spacer(Modifier.height(12.dp))
         IndicadorAutoActualiza()
     }
+}
+
+/** Ajustes "Privilegios legales" de Configuración: si el paramédico apagó el
+ * aviso de contraflujo o de cruce en rojo, ese chip deja de mostrarse (el
+ * privilegio lo sigue usando la ruta real, solo se oculta el aviso). */
+private fun EstadoRuta.conAvisosFiltrados(avisoContraflujo: Boolean, avisoCruceRojo: Boolean): EstadoRuta {
+    if (avisoContraflujo && avisoCruceRojo) return this
+    val filtrados = privilegiosCruzados.filter { privilegio ->
+        val tipo = privilegio.tipoPrincipal?.lowercase() ?: ""
+        val esContraflujo = tipo.contains("contraflujo")
+        val esCruceRojo = tipo.contains("cruce")
+        (!esContraflujo || avisoContraflujo) && (!esCruceRojo || avisoCruceRojo)
+    }
+    return copy(privilegiosCruzados = filtrados)
 }
 
 private fun colorNivelRiesgo(nivel: NivelRiesgo): Color = when (nivel) {

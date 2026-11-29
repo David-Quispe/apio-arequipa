@@ -41,6 +41,7 @@ expect fun MapaApio(
     oscuro: Boolean = false,
     margenInferiorPx: Int = 0,
     traficoActivo: Boolean = false,
+    tresDActivo: Boolean = false,
     onTapMapa: (LatLon) -> Unit = {},
     onTapHospital: (Hospital) -> Unit = {},
     onCamaraMovidaPorUsuario: () -> Unit = {},
