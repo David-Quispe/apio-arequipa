@@ -5,6 +5,9 @@
 xcuserdata
 !src/**/build/
 local.properties
+# Config de Firebase (Fase 2, Gemini Live API): identifica el proyecto, no
+# se versiona por el mismo criterio que local.properties.
+androidApp/google-services.json
 .idea
 .DS_Store
 captures
