@@ -18,6 +18,17 @@ plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.googleServices) apply false
+}
+
+// El plugin de Google Services exige google-services.json (Fase 2: Gemini
+// Live API via Firebase AI Logic). Sin ese archivo el plugin rompe el build
+// para cualquiera que todavia no hizo el setup de Firebase, asi que se aplica
+// solo si existe (ver android/README o el mensaje del asistente con los
+// pasos de consola). Sin Firebase configurado, la pantalla de reporte de voz
+// simplemente muestra "no se pudo conectar", igual que las demas claves.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 kotlin {
@@ -55,6 +66,13 @@ dependencies {
 
     // Preferencia persistida (on/off de la capa de trafico en el mapa)
     implementation(libs.androidx.datastore.preferences)
+
+    // Firebase AI Logic (Gemini Live API para el reporte de voz, Fase 2).
+    // App Check es obligatorio desde jul-2026; el proveedor "debug" es solo
+    // para desarrollo, nunca debe ir en un build de produccion.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.ai)
+    debugImplementation(libs.firebase.appcheck.debug)
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)

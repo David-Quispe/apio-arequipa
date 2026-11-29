@@ -1,13 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cruz medica blanca, misma idea que el icono PWA (fondo rojo + cruz
-     blanca). Dentro de la zona segura del icono adaptativo (circulo de
-     ~66dp centrado en 54,54) para no quedar cortada por la mascara. -->
+<!-- Logo APIO: hoja verde "apio" con una linea de pulso cardiaco oscura
+     cruzandola (ver ui/theme/Logo.kt, version Compose del mismo diseno).
+     Dentro de la zona segura del icono adaptativo (circulo de ~66dp
+     centrado en 54,54). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M44,34 L64,34 L64,44 L74,44 L74,64 L64,64 L64,74 L44,74 L44,64 L34,64 L34,44 L44,44 Z" />
+        android:fillColor="#B6E36B"
+        android:pathData="M54,21 C78,27 84,48 84,60 C84,78 70,87 54,87 C38,87 24,78 24,60 C24,48 30,27 54,21 Z" />
+    <path
+        android:strokeColor="#07130D"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M30,56 L41,56 L46,43 L54,70 L62,46 L66,56 L80,56" />
 </vector>

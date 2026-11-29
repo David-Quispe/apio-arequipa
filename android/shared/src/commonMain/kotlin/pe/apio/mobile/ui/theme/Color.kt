@@ -2,65 +2,53 @@ package pe.apio.mobile.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Paleta sacada de las variables del archivo de Figma "APIO - Diseno de
-// vistas (Material 3)": azul institucional como primario (confianza,
-// servicio de salud) y naranja como terciario para lo que exige atencion
-// (contraflujo, trafico moderado).
+// Paleta del rediseno M3 (solo modo oscuro) -- ver spec de Figma "APIO -
+// Tokens" (5:2). Mapeada al ColorScheme de Material 3 en Theme.kt; los
+// extras que no tienen slot en M3 (apioDim, mint, ok) viven en [ApioColors].
 
-// ---- Esquema claro ----
-val AzulPrimario = Color(0xFF004790)
-val AzulPrimarioContenedor = Color(0xFFD6E3FF)
-val AzulSobrePrimarioContenedor = Color(0xFF001B3E)
-val Secundario = Color(0xFF4C5F81)
-val SecundarioContenedor = Color(0xFFC2D5FD)
-val SobreSecundarioContenedor = Color(0xFF2F4365)
-val NaranjaTerciario = Color(0xFF994700)
-val NaranjaTerciarioContenedor = Color(0xFFFFDBC8)
-val SobreTerciarioContenedor = Color(0xFF321300)
-val ErrorClaro = Color(0xFFBA1A1A)
-val ErrorContenedorClaro = Color(0xFFFFDAD6)
-val SuperficieClara = Color(0xFFF9F9FF)
-val SobreSuperficieClara = Color(0xFF191C21)
-val SobreSuperficieVarianteClara = Color(0xFF424752)
-val ContenedorMasBajoClaro = Color(0xFFFFFFFF)
-val ContenedorBajoClaro = Color(0xFFF2F3FB)
-val ContenedorClaro = Color(0xFFEDEDF5)
-val ContenedorAltoClaro = Color(0xFFE7E8EF)
-val ContenedorMasAltoClaro = Color(0xFFE1E2E9)
-val ContornoClaro = Color(0xFF727783)
-val ContornoVarianteClaro = Color(0xFFC2C6D4)
+val Forest = Color(0xFF07130D)
+val Surface = Color(0xFF0E1F16)
+val SurfaceHi = Color(0xFF15291D)
+val Line = Color(0xFF24402F)
+val Apio = Color(0xFFB6E36B)
+val ApioDim = Color(0xFF7FB23E)
+val Mint = Color(0xFF5FE3B0)
+val TextoApio = Color(0xFFEAF5E4)
+val Muted = Color(0xFF8FA895)
+val Danger = Color(0xFFFF5B4A)
+val Amber = Color(0xFFFFB547)
+val Ok = Color(0xFF3DDC84)
 
-// ---- Esquema oscuro (tonos equivalentes de la misma paleta) ----
-val AzulPrimarioOscuro = Color(0xFFA9C7FF)
-val SobrePrimarioOscuro = Color(0xFF003061)
-val AzulPrimarioContenedorOscuro = Color(0xFF00468C)
-val SecundarioOscuro = Color(0xFFB4C8EE)
-val SecundarioContenedorOscuro = Color(0xFF344767)
-val NaranjaTerciarioOscuro = Color(0xFFFFB68A)
-val TerciarioContenedorOscuro = Color(0xFF763400)
-val ErrorOscuro = Color(0xFFFFB4AB)
-val ErrorContenedorOscuro = Color(0xFF93000A)
-val SuperficieOscura = Color(0xFF111318)
-val SobreSuperficieOscura = Color(0xFFE1E2E9)
-val SobreSuperficieVarianteOscura = Color(0xFFC2C6D4)
-val ContenedorMasBajoOscuro = Color(0xFF0C0E13)
-val ContenedorBajoOscuro = Color(0xFF191C20)
-val ContenedorOscuro = Color(0xFF1D2024)
-val ContenedorAltoOscuro = Color(0xFF282A2F)
-val ContenedorMasAltoOscuro = Color(0xFF33353A)
-val ContornoOscuro = Color(0xFF8C909E)
+/**
+ * Tokens que no tienen equivalente directo en [androidx.compose.material3.ColorScheme]
+ * (apioDim, mint, ok, line) o que se usan tal cual, sin pasar por los roles
+ * semanticos de M3 (ej. un chip de privilegio legal siempre es mint, sin
+ * importar el surface de abajo). Unico objeto porque la app es solo modo
+ * oscuro: no hace falta un CompositionLocal con variante clara.
+ */
+object ApioColors {
+    val forest = Forest
+    val surface = Surface
+    val surfaceHi = SurfaceHi
+    val line = Line
+    val apio = Apio
+    val apioDim = ApioDim
+    val mint = Mint
+    val texto = TextoApio
+    val muted = Muted
+    val danger = Danger
+    val amber = Amber
+    val ok = Ok
+}
+
+// ---- Compatibilidad: nombres que ya usaban las pantallas existentes ----
+// (trafico/riesgo/historial). Se re-apuntan a los tokens nuevos para no
+// tener que tocar cada sitio que los usaba.
+val ApioVerde = Ok
+val ApioAmbar = Amber
+val ApioRojoAlerta = Danger
+val ApioGrisSinDatos = Muted
 
 // ---- Pantalla de bienvenida ----
-// Degradado de marca (no cambia con el tema): del azul vivo al azul noche,
-// pasando por el primario.
-val AzulBienvenidaArriba = Color(0xFF0A5FBD)
-val AzulBienvenidaAbajo = Color(0xFF00264F)
-
-// ---- Colores semanticos fijos ----
-// Significan lo mismo en tema claro y oscuro (fluido / moderado / pesado),
-// por eso no salen del colorScheme: se usan con transparencia sobre la
-// superficie para que se lean bien en los dos temas.
-val ApioVerde = Color(0xFF1E8E5A)
-val ApioAmbar = Color(0xFFD97706)
-val ApioRojoAlerta = Color(0xFFDC2626)
-val ApioGrisSinDatos = Color(0xFF9CA3AF)
+val AzulBienvenidaArriba = SurfaceHi
+val AzulBienvenidaAbajo = Forest
