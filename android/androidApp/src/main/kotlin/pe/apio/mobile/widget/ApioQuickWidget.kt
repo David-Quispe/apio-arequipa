@@ -47,20 +47,12 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import pe.apio.mobile.MainActivity
 import pe.apio.mobile.R
-import pe.apio.mobile.ui.theme.AzulPrimario
-import pe.apio.mobile.ui.theme.AzulPrimarioContenedor
-import pe.apio.mobile.ui.theme.AzulPrimarioContenedorOscuro
-import pe.apio.mobile.ui.theme.AzulPrimarioOscuro
-import pe.apio.mobile.ui.theme.AzulSobrePrimarioContenedor
-import pe.apio.mobile.ui.theme.ContenedorBajoClaro
-import pe.apio.mobile.ui.theme.ContenedorBajoOscuro
-import pe.apio.mobile.ui.theme.ContornoOscuro
-import pe.apio.mobile.ui.theme.ContornoVarianteClaro
-import pe.apio.mobile.ui.theme.SobrePrimarioOscuro
-import pe.apio.mobile.ui.theme.SobreSuperficieClara
-import pe.apio.mobile.ui.theme.SobreSuperficieOscura
-import pe.apio.mobile.ui.theme.SuperficieClara
-import pe.apio.mobile.ui.theme.SuperficieOscura
+import pe.apio.mobile.ui.theme.Apio
+import pe.apio.mobile.ui.theme.ApioDim
+import pe.apio.mobile.ui.theme.Forest
+import pe.apio.mobile.ui.theme.Line
+import pe.apio.mobile.ui.theme.SurfaceHi
+import pe.apio.mobile.ui.theme.TextoApio
 
 /** Extras del Intent que lee MainActivity para saber que accion disparo el
  * widget (ver MainActivity.kt): Glance pone cada ActionParameters.Key como
@@ -75,33 +67,23 @@ private val TamanoPequeno = DpSize(120.dp, 48.dp)
 private val TamanoMediano = DpSize(230.dp, 105.dp)
 private val TamanoGrande = DpSize(230.dp, 180.dp)
 
-// Paleta propia de APIO (shared/ui/theme/Color.kt) reconstruida como
-// ColorScheme de Material3 solo para el respaldo de GlanceTheme en
-// dispositivos sin color dinamico (API < 31). En API 31+ se usa
-// GlanceTheme.colors, que saca los colores del fondo de pantalla del celular.
-private val EsquemaClaroWidget = lightColorScheme(
-    primary = AzulPrimario,
-    onPrimary = Color.White,
-    primaryContainer = AzulPrimarioContenedor,
-    onPrimaryContainer = AzulSobrePrimarioContenedor,
-    background = SuperficieClara,
-    onBackground = SobreSuperficieClara,
-    surface = ContenedorBajoClaro,
-    onSurface = SobreSuperficieClara,
-    outline = ContornoVarianteClaro,
-)
+// Paleta propia de APIO (shared/ui/theme/Color.kt), solo modo oscuro: se usa
+// igual para el respaldo "claro" y "oscuro" de GlanceTheme en dispositivos
+// sin color dinamico (API < 31), para que el widget se vea consistente con
+// el resto de la app. En API 31+ se usa GlanceTheme.colors (color dinamico
+// del fondo de pantalla), que si cambia con el tema del sistema.
 private val EsquemaOscuroWidget = darkColorScheme(
-    primary = AzulPrimarioOscuro,
-    onPrimary = SobrePrimarioOscuro,
-    primaryContainer = AzulPrimarioContenedorOscuro,
-    onPrimaryContainer = AzulPrimarioContenedor,
-    background = SuperficieOscura,
-    onBackground = SobreSuperficieOscura,
-    surface = ContenedorBajoOscuro,
-    onSurface = SobreSuperficieOscura,
-    outline = ContornoOscuro,
+    primary = Apio,
+    onPrimary = Forest,
+    primaryContainer = ApioDim,
+    onPrimaryContainer = Forest,
+    background = Forest,
+    onBackground = TextoApio,
+    surface = SurfaceHi,
+    onSurface = TextoApio,
+    outline = Line,
 )
-private val ColoresWidgetRespaldo: ColorProviders = ColorProvidersM3(light = EsquemaClaroWidget, dark = EsquemaOscuroWidget)
+private val ColoresWidgetRespaldo: ColorProviders = ColorProvidersM3(light = EsquemaOscuroWidget, dark = EsquemaOscuroWidget)
 
 /**
  * Widget "APIO Rapido": accesos directos para iniciar o repetir una ruta de
