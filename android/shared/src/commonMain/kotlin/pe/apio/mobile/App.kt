@@ -274,7 +274,13 @@ fun App(
                             historial = historialState.traslados,
                             seguimientoActivo = ubicacionActiva,
                             onToggleSeguimiento = onToggleUbicacion,
+                            sesionConductor = despachoState.sesion,
+                            ambulancia = despachoState.ambulancia,
                             onAbrirConfiguracion = { navController.navigate(Rutas.CONFIGURACION) },
+                            onCerrarSesion = {
+                                despachoViewModel.cerrarSesion()
+                                navController.navigate(Rutas.LOGIN) { popUpTo(0) }
+                            },
                             modifier = conFondo,
                         )
                     }
