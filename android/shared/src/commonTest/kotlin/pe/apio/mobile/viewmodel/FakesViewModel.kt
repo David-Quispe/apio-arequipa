@@ -9,6 +9,8 @@ import pe.apio.mobile.modelo.Hospital
 import pe.apio.mobile.modelo.LatLon
 import pe.apio.mobile.modelo.RecomendacionRequest
 import pe.apio.mobile.modelo.RecomendacionResponse
+import pe.apio.mobile.modelo.ReporteEnviadoResponse
+import pe.apio.mobile.modelo.ReportePrehospitalarioDto
 import pe.apio.mobile.modelo.RouteResponse
 import pe.apio.mobile.modelo.TrafficResponse
 import pe.apio.mobile.modelo.Traslado
@@ -42,6 +44,9 @@ class ApiProgramable : ApioApi {
         errorRuta?.let { throw it }
         return respuestaRuta
     }
+
+    override suspend fun enviarReporte(datos: ReportePrehospitalarioDto): ReporteEnviadoResponse =
+        ReporteEnviadoResponse()
 
     override suspend fun obtenerTrafico(): TrafficResponse {
         errorTrafico?.let { throw it }
