@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import pe.apio.mobile.modelo.AmbulanciaDto
+import pe.apio.mobile.modelo.CrearEmergenciaRequest
 import pe.apio.mobile.modelo.EmergenciaDto
 import pe.apio.mobile.modelo.ErrorDespacho
 import pe.apio.mobile.modelo.EstadoRequest
@@ -46,6 +47,18 @@ class RetrofitDespachoApi(baseUrl: String) : DespachoApi {
 
     override suspend fun emergencias(token: String): List<EmergenciaDto> =
         llamar("No se pudieron consultar las emergencias") { servicio.emergencias(bearer(token)) }
+
+    override suspend fun ambulancias(token: String): List<AmbulanciaDto> =
+        llamar("No se pudieron consultar las ambulancias") { servicio.ambulancias(bearer(token)) }
+
+    override suspend fun crearEmergencia(
+        token: String,
+        latitud: Double,
+        longitud: Double,
+        descripcion: String,
+    ): EmergenciaDto = llamar("No se pudo registrar la emergencia") {
+        servicio.crearEmergencia(bearer(token), CrearEmergenciaRequest(latitud, longitud, descripcion))
+    }
 
     override suspend fun actualizarUbicacion(
         token: String,

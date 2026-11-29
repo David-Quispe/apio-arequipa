@@ -11,7 +11,7 @@ class DespachoApiException(message: String, val codigo: Int = 0) : Exception(mes
  * Contrato de la app con el api-gateway de apio-microservicios (login con JWT,
  * flota y emergencias). La implementacion Android usa Retrofit
  * (androidApp/.../red/RetrofitDespachoApi.kt). Todas las llamadas reciben el
- * token del conductor; el backend decide con su rol que puede hacer.
+ * token del usuario; el backend decide con su rol que puede hacer.
  */
 interface DespachoApi {
     suspend fun login(email: String, password: String): SesionDespacho
@@ -20,6 +20,12 @@ interface DespachoApi {
     suspend fun miAmbulancia(token: String): AmbulanciaDto
 
     suspend fun emergencias(token: String): List<EmergenciaDto>
+
+    /** Toda la flota (la usa la central de despacho). */
+    suspend fun ambulancias(token: String): List<AmbulanciaDto>
+
+    /** Registra una emergencia; el backend le asigna ambulancia (solo despachador o admin). */
+    suspend fun crearEmergencia(token: String, latitud: Double, longitud: Double, descripcion: String): EmergenciaDto
 
     suspend fun actualizarUbicacion(token: String, ambulanciaId: Long, latitud: Double, longitud: Double): AmbulanciaDto
 

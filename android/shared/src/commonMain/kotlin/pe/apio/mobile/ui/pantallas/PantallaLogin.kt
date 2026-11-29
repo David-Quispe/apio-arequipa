@@ -41,17 +41,15 @@ import pe.apio.mobile.ui.theme.ApioLogo
 import pe.apio.mobile.ui.theme.ApioShapes
 import pe.apio.mobile.ui.theme.FondoNervaduras
 
-/** Rol elegido en el selector segmentado del login (spec 04). Solo
- * [PARAMEDICO] y [CONDUCTOR] tienen flujo real -- ver nota en [onIngresar]. */
+/** Rol elegido en el selector segmentado del login (spec 04). */
 enum class RolLogin { PARAMEDICO, CONDUCTOR, DESPACHO }
 
 /**
  * Pantalla "04 · Inicio de sesión" del rediseño. APIO no tiene un backend de
  * autenticación propio para paramédicos: ese rol entra directo al mapa (es
- * una puerta de acceso local, no una cuenta real). El rol Conductor sí inicia
- * sesión de verdad contra apio-microservicios (ver [DespachoViewModel.iniciarSesion]);
- * el rol Despacho (despachador) no tiene backend todavía y queda marcado
- * como no disponible.
+ * una puerta de acceso local, no una cuenta real). Los roles Conductor y
+ * Despacho inician sesión de verdad contra apio-microservicios (ver
+ * DespachoViewModel y CentralViewModel).
  */
 @Composable
 fun PantallaLogin(
@@ -59,6 +57,7 @@ fun PantallaLogin(
     mensajeError: String?,
     onIngresarParamedico: () -> Unit,
     onIngresarConductor: (correo: String, clave: String) -> Unit,
+    onIngresarDespacho: (correo: String, clave: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var rol by rememberSaveable { mutableStateOf(RolLogin.PARAMEDICO) }
@@ -121,12 +120,13 @@ fun PantallaLogin(
                     Spacer(Modifier.height(10.dp))
                     ApioButtonSecundario("Ingresar con código de unidad", onClick = {}, modifier = Modifier.fillMaxWidth())
                 } else {
-                    Text(
-                        "El modo despacho (central de emergencias) todavía no tiene backend propio: " +
-                            "por ahora solo está disponible el modo conductor.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ApioColors.amber,
-                        textAlign = TextAlign.Center,
+                    CamposCredenciales(correo, { correo = it }, clave, { clave = it })
+                    Spacer(Modifier.height(16.dp))
+                    ApioButton(
+                        if (cargando) "Entrando…" else "Ingresar a la central",
+                        onClick = { onIngresarDespacho(correo, clave) },
+                        habilitado = !cargando && correo.isNotBlank() && clave.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }

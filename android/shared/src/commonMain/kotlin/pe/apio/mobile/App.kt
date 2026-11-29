@@ -48,6 +48,7 @@ import pe.apio.mobile.ui.IconosApio
 import pe.apio.mobile.ui.componentes.ApioBottomNav
 import pe.apio.mobile.ui.componentes.ItemNav
 import pe.apio.mobile.ui.pantallas.PantallaBienvenida
+import pe.apio.mobile.ui.pantallas.PantallaCentral
 import pe.apio.mobile.ui.pantallas.PantallaConfiguracion
 import pe.apio.mobile.ui.pantallas.PantallaDespacho
 import pe.apio.mobile.ui.pantallas.PantallaDetalleHospital
@@ -59,6 +60,7 @@ import pe.apio.mobile.ui.pantallas.PantallaPerfil
 import pe.apio.mobile.ui.pantallas.PantallaReporteVoz
 import pe.apio.mobile.ui.pantallas.RolLogin
 import pe.apio.mobile.ui.theme.ApioTheme
+import pe.apio.mobile.viewmodel.CentralViewModel
 import pe.apio.mobile.viewmodel.DespachoViewModel
 import pe.apio.mobile.viewmodel.HistorialViewModel
 import pe.apio.mobile.viewmodel.HospitalesViewModel
@@ -115,7 +117,7 @@ fun App(
     destinoInicial: String? = null,
     abrirSelectorHospitales: Boolean = false,
     tokenPeticionWidget: Long = 0L,
-    // Backend de microservicios (modo conductor): null = no disponible (preview).
+    // Backend de microservicios (modos conductor y despacho): null = no disponible (preview).
     crearDespachoApi: () -> DespachoApi? = { null },
     // Motor del reporte de voz (Fase 2): GeminiLiveEngine en la app real,
     // nulo en el @Preview (:shared no depende de Firebase, Android-only).
@@ -130,6 +132,8 @@ fun App(
     val hospitalesViewModel = viewModel { HospitalesViewModel(repositorio) }
     val historialViewModel = viewModel { HistorialViewModel(repositorio) }
     val despachoViewModel = viewModel { DespachoViewModel(crearDespachoApi()) }
+    val centralViewModel = viewModel { CentralViewModel(crearDespachoApi()) }
+    val centralState by centralViewModel.uiState.collectAsStateWithLifecycle()
     val reporteVozViewModel = viewModel { ReporteVozViewModel(repositorio, crearMotorVoz()) }
     val despachoState by despachoViewModel.uiState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -201,12 +205,17 @@ fun App(
         }
     }
 
-    // Si se cerró sesión de conductor (token vencido, etc.) mientras se veía
-    // la pantalla de Despacho, se vuelve sola al login.
-    LaunchedEffect(despachoState.sesion, rutaActual) {
-        if (despachoState.sesion == null && rutaActual == Rutas.DESPACHO) {
-            navController.navigate(Rutas.LOGIN) { popUpTo(0) }
+    // Al iniciar sesion desde el login se pasa a la pantalla del rol; si la
+    // sesion se cierra (token vencido, etc.) estando ahi, se vuelve al login.
+    LaunchedEffect(despachoState.sesion, centralState.sesion, rutaActual) {
+        val destino = when {
+            rutaActual == Rutas.LOGIN && despachoState.sesion != null -> Rutas.DESPACHO
+            rutaActual == Rutas.LOGIN && centralState.sesion != null -> Rutas.CENTRAL
+            rutaActual == Rutas.DESPACHO && despachoState.sesion == null -> Rutas.LOGIN
+            rutaActual == Rutas.CENTRAL && centralState.sesion == null -> Rutas.LOGIN
+            else -> return@LaunchedEffect
         }
+        navController.navigate(destino) { popUpTo(0) }
     }
 
     ApioTheme {
@@ -259,12 +268,20 @@ fun App(
                 ) {
                     composable(Rutas.LOGIN) {
                         PantallaLogin(
-                            cargando = despachoState.cargando,
-                            mensajeError = despachoState.mensaje,
+                            cargando = despachoState.cargando || centralState.cargando,
+                            mensajeError = despachoState.mensaje ?: centralState.mensaje,
                             onIngresarParamedico = {
                                 navController.navigate(Rutas.MAPA) { popUpTo(Rutas.LOGIN) { inclusive = true } }
                             },
-                            onIngresarConductor = despachoViewModel::iniciarSesion,
+                            // cada intento limpia el error que haya dejado el otro rol
+                            onIngresarConductor = { correo, clave ->
+                                centralViewModel.cerrarSesion()
+                                despachoViewModel.iniciarSesion(correo, clave)
+                            },
+                            onIngresarDespacho = { correo, clave ->
+                                despachoViewModel.cerrarSesion()
+                                centralViewModel.iniciarSesion(correo, clave)
+                            },
                             modifier = conFondo,
                         )
                     }
@@ -351,6 +368,16 @@ fun App(
                             onCerrarSesion = { despachoViewModel.cerrarSesion() },
                             onActualizar = despachoViewModel::refrescar,
                             onAvanzar = despachoViewModel::avanzar,
+                            modifier = conFondo,
+                        )
+                    }
+                    composable(Rutas.CENTRAL) {
+                        PantallaCentral(
+                            estado = centralState,
+                            onCrear = centralViewModel::crearEmergencia,
+                            onCancelar = centralViewModel::cancelarEmergencia,
+                            onActualizar = centralViewModel::refrescar,
+                            onCerrarSesion = { centralViewModel.cerrarSesion() },
                             modifier = conFondo,
                         )
                     }
