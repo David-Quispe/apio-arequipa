@@ -1,5 +1,6 @@
 package pe.apio.mobile.ui.pantallas
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,40 +93,42 @@ fun PantallaLogin(
             SelectorRol(rol, onCambiar = { rol = it })
             Spacer(Modifier.height(20.dp))
 
-            if (rol == RolLogin.PARAMEDICO) {
-                Text(
-                    "Como paramédico entrás directo al mapa: no hace falta cuenta, el reporte " +
-                        "y la ruta se guardan en este celular.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ApioColors.muted,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(20.dp))
-                ApioButton("Ingresar", onClick = onIngresarParamedico, modifier = Modifier.fillMaxWidth())
-            } else if (rol == RolLogin.CONDUCTOR) {
-                CamposCredenciales(correo, { correo = it }, clave, { clave = it })
-                Spacer(Modifier.height(16.dp))
-                ApioButton(
-                    if (cargando) "Entrando…" else "Ingresar",
-                    onClick = { onIngresarConductor(correo, clave) },
-                    habilitado = !cargando && correo.isNotBlank() && clave.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    icono = if (cargando) {
-                        { CircularProgressIndicator(Modifier.size(18.dp), color = ApioColors.forest, strokeWidth = 2.dp) }
-                    } else {
-                        null
-                    },
-                )
-                Spacer(Modifier.height(10.dp))
-                ApioButtonSecundario("Ingresar con código de unidad", onClick = {}, modifier = Modifier.fillMaxWidth())
-            } else {
-                Text(
-                    "El modo despacho (central de emergencias) todavía no tiene backend propio: " +
-                        "por ahora solo está disponible el modo conductor.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ApioColors.amber,
-                    textAlign = TextAlign.Center,
-                )
+            Column(Modifier.fillMaxWidth().animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (rol == RolLogin.PARAMEDICO) {
+                    Text(
+                        "Como paramédico entrás directo al mapa: no hace falta cuenta, el reporte " +
+                            "y la ruta se guardan en este celular.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApioColors.muted,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    ApioButton("Ingresar", onClick = onIngresarParamedico, modifier = Modifier.fillMaxWidth())
+                } else if (rol == RolLogin.CONDUCTOR) {
+                    CamposCredenciales(correo, { correo = it }, clave, { clave = it })
+                    Spacer(Modifier.height(16.dp))
+                    ApioButton(
+                        if (cargando) "Entrando…" else "Ingresar",
+                        onClick = { onIngresarConductor(correo, clave) },
+                        habilitado = !cargando && correo.isNotBlank() && clave.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        icono = if (cargando) {
+                            { CircularProgressIndicator(Modifier.size(18.dp), color = ApioColors.forest, strokeWidth = 2.dp) }
+                        } else {
+                            null
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    ApioButtonSecundario("Ingresar con código de unidad", onClick = {}, modifier = Modifier.fillMaxWidth())
+                } else {
+                    Text(
+                        "El modo despacho (central de emergencias) todavía no tiene backend propio: " +
+                            "por ahora solo está disponible el modo conductor.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApioColors.amber,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
 
             if (mensajeError != null) {
@@ -156,10 +159,18 @@ private fun SelectorRol(rol: RolLogin, onCambiar: (RolLogin) -> Unit) {
         Row(Modifier.padding(4.dp)) {
             RolLogin.entries.forEach { opcion ->
                 val activo = opcion == rol
+                val fondo by androidx.compose.animation.animateColorAsState(
+                    if (activo) ApioColors.apio else androidx.compose.ui.graphics.Color.Transparent,
+                    label = "fondoRol",
+                )
+                val texto by androidx.compose.animation.animateColorAsState(
+                    if (activo) ApioColors.forest else ApioColors.muted,
+                    label = "textoRol",
+                )
                 Surface(
                     onClick = { onCambiar(opcion) },
                     shape = RoundedCornerShape(16.dp),
-                    color = if (activo) ApioColors.apio else androidx.compose.ui.graphics.Color.Transparent,
+                    color = fondo,
                 ) {
                     Text(
                         when (opcion) {
@@ -169,7 +180,7 @@ private fun SelectorRol(rol: RolLogin, onCambiar: (RolLogin) -> Unit) {
                         },
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (activo) ApioColors.forest else ApioColors.muted,
+                        color = texto,
                     )
                 }
             }
