@@ -1,5 +1,6 @@
 package pe.apio.mobile.ui.pantallas
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import kotlin.math.roundToInt
 import pe.apio.mobile.ui.HaloPulsante
 import pe.apio.mobile.ui.entradaSuave
@@ -68,6 +69,7 @@ fun PantallaPerfil(
     Column(
         modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
     ) {

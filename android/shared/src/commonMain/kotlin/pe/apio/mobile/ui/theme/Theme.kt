@@ -2,25 +2,23 @@ package pe.apio.mobile.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// APIO es solo modo oscuro (ver spec de rediseno): un unico ColorScheme,
-// sin variante clara. Los roles de M3 que no tienen un equivalente directo
-// en los tokens de Figma se aproximan con el tono mas parecido.
-private val EsquemaApio = darkColorScheme(
+// APIO es solo modo claro (estilo naturaleza): un unico ColorScheme.
+private val EsquemaApio = lightColorScheme(
     primary = Apio,
     onPrimary = Forest,
     primaryContainer = ApioDim,
     onPrimaryContainer = Forest,
     secondary = Mint,
     onSecondary = Forest,
-    secondaryContainer = Mint.copy(alpha = 0.18f),
-    onSecondaryContainer = Mint,
+    secondaryContainer = Color(0xFFD5E3CE),
+    onSecondaryContainer = TextoApio,
     tertiary = Amber,
     onTertiary = Forest,
     tertiaryContainer = Amber.copy(alpha = 0.18f),
@@ -75,14 +73,12 @@ private fun tipografiaApio(): Typography {
 private val TipografiaApio by lazy { tipografiaApio() }
 
 /**
- * Tema Material 3 de APIO. La app es solo modo oscuro: [oscuro] se deja
- * como parametro (con default true) por compatibilidad con quien ya llama
- * a `ApioTheme(oscuro = ...)`, pero no cambia nada -- siempre se pinta con
- * [EsquemaApio].
+ * Tema Material 3 de APIO. La app es solo modo claro: [oscuro] se deja como
+ * parametro por compatibilidad, pero no cambia nada.
  */
 @Composable
 fun ApioTheme(
-    oscuro: Boolean = true,
+    oscuro: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(

@@ -8,5 +8,6 @@
     <style name="Theme.Apio" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/apio_fondo</item>
     </style>
 </resources>

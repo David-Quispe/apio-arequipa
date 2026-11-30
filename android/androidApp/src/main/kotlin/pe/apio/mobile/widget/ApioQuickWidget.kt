@@ -3,7 +3,7 @@ package pe.apio.mobile.widget
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -67,12 +67,12 @@ private val TamanoPequeno = DpSize(120.dp, 48.dp)
 private val TamanoMediano = DpSize(230.dp, 105.dp)
 private val TamanoGrande = DpSize(230.dp, 180.dp)
 
-// Paleta propia de APIO (shared/ui/theme/Color.kt), solo modo oscuro: se usa
+// Paleta propia de APIO (shared/ui/theme/Color.kt), solo modo claro: se usa
 // igual para el respaldo "claro" y "oscuro" de GlanceTheme en dispositivos
 // sin color dinamico (API < 31), para que el widget se vea consistente con
 // el resto de la app. En API 31+ se usa GlanceTheme.colors (color dinamico
 // del fondo de pantalla), que si cambia con el tema del sistema.
-private val EsquemaOscuroWidget = darkColorScheme(
+private val EsquemaClaroWidget = lightColorScheme(
     primary = Apio,
     onPrimary = Forest,
     primaryContainer = ApioDim,
@@ -83,7 +83,7 @@ private val EsquemaOscuroWidget = darkColorScheme(
     onSurface = TextoApio,
     outline = Line,
 )
-private val ColoresWidgetRespaldo: ColorProviders = ColorProvidersM3(light = EsquemaOscuroWidget, dark = EsquemaOscuroWidget)
+private val ColoresWidgetRespaldo: ColorProviders = ColorProvidersM3(light = EsquemaClaroWidget, dark = EsquemaClaroWidget)
 
 /**
  * Widget "APIO Rapido": accesos directos para iniciar o repetir una ruta de

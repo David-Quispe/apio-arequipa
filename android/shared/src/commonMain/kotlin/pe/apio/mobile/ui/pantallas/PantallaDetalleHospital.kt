@@ -89,7 +89,7 @@ fun PantallaDetalleHospital(
                 origen = origen,
                 hospitales = listOf(hospital),
                 rutaPuntos = ruta?.puntos ?: emptyList(),
-                oscuro = true,
+                oscuro = false,
             )
         }
 

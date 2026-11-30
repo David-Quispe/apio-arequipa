@@ -1,5 +1,6 @@
 package pe.apio.mobile.ui.pantallas
 
+import pe.apio.mobile.ui.componentes.BannerApio
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,8 +66,12 @@ fun PantallaCentral(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Central de despacho", style = MaterialTheme.typography.headlineMedium)
-        estado.sesion?.let { Text("Sesion de ${it.nombre}") }
+        // un despachador solo recibe las ambulancias de su centro; el admin, las de todos
+        val centro = estado.ambulancias.mapNotNull { it.hospitalBaseNombre }.distinct().singleOrNull()
+        BannerApio(
+            titulo = centro ?: "Central de despacho",
+            detalle = estado.sesion?.let { "Hola, ${it.nombre}" } ?: "",
+        )
 
         FormularioEmergencia(estado.ambulancias, estado.cargando, onCrear)
         estado.aviso?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
