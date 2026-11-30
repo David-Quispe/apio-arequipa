@@ -64,6 +64,22 @@ class ApioRepository(
         }
     }
 
+    /** Ruta del conductor hacia un punto cualquiera (el paciente o su base).
+     * No se guarda en cache ni en el historial del paramedico. */
+    suspend fun obtenerCamino(origen: LatLon, destino: LatLon): CaminoDespacho {
+        val respuesta = api.obtenerRuta(
+            origenLat = origen.lat,
+            origenLon = origen.lon,
+            destLat = destino.lat,
+            destLon = destino.lon,
+        )
+        return CaminoDespacho(
+            puntos = respuesta.geometry.coordinates.map { LatLon(it[1], it[0]) },
+            distanciaM = respuesta.distanceM,
+            tiempoS = respuesta.timeSConTrafico,
+        )
+    }
+
     suspend fun obtenerTrafico(): List<AvenidaTrafico> = api.obtenerTrafico().avenidas
 
     /** Pide al backend la recomendacion en lenguaje natural del LLM para la
@@ -203,6 +219,8 @@ internal fun construirRecomendacionRequest(
 
 /** De donde salio una lista de datos. */
 enum class OrigenDatos { SERVIDOR, CACHE, RESPALDO }
+
+data class CaminoDespacho(val puntos: List<LatLon>, val distanciaM: Double, val tiempoS: Double)
 
 data class ListaHospitales(val hospitales: List<Hospital>, val origen: OrigenDatos)
 

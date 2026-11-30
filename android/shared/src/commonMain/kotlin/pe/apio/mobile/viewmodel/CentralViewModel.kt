@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import pe.apio.mobile.datos.SesionStore
 import pe.apio.mobile.modelo.AmbulanciaDto
 import pe.apio.mobile.modelo.EmergenciaDto
 import pe.apio.mobile.modelo.SesionDespacho
@@ -36,12 +37,22 @@ data class CentralUiState(
  * gateway como despachador, consulta emergencias y ambulancias cada 10 s,
  * crea emergencias y las cancela. [api] es null en el @Preview.
  */
-class CentralViewModel(private val api: DespachoApi?) : ViewModel() {
+class CentralViewModel(
+    private val api: DespachoApi?,
+    private val sesiones: SesionStore? = null,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CentralUiState())
     val uiState: StateFlow<CentralUiState> = _uiState.asStateFlow()
 
     private var sondeoJob: Job? = null
+
+    init {
+        sesiones?.leer()?.takeIf { it.rol in ROLES_CENTRAL && api != null }?.let { guardada ->
+            _uiState.update { it.copy(sesion = guardada) }
+            iniciarSondeo()
+        }
+    }
 
     fun iniciarSesion(email: String, password: String) {
         val servicio = api ?: return
@@ -56,6 +67,7 @@ class CentralViewModel(private val api: DespachoApi?) : ViewModel() {
                     }
                     return@launch
                 }
+                sesiones?.guardar(sesion)
                 _uiState.update { it.copy(sesion = sesion, cargando = false) }
                 iniciarSondeo()
             } catch (e: CancellationException) {
@@ -72,6 +84,7 @@ class CentralViewModel(private val api: DespachoApi?) : ViewModel() {
     fun cerrarSesion(mensaje: String? = null) {
         sondeoJob?.cancel()
         sondeoJob = null
+        if (_uiState.value.sesion != null) sesiones?.borrar()
         _uiState.value = CentralUiState(mensaje = mensaje)
     }
 

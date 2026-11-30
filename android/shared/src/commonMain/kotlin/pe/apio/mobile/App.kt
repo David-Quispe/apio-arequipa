@@ -62,6 +62,7 @@ import pe.apio.mobile.ui.pantallas.RolLogin
 import pe.apio.mobile.ui.theme.ApioTheme
 import pe.apio.mobile.viewmodel.CentralViewModel
 import pe.apio.mobile.viewmodel.DespachoViewModel
+import pe.apio.mobile.datos.SesionStore
 import pe.apio.mobile.viewmodel.HistorialViewModel
 import pe.apio.mobile.viewmodel.HospitalesViewModel
 import pe.apio.mobile.viewmodel.MapaViewModel
@@ -122,6 +123,7 @@ fun App(
     // Motor del reporte de voz (Fase 2): GeminiLiveEngine en la app real,
     // nulo en el @Preview (:shared no depende de Firebase, Android-only).
     crearMotorVoz: () -> VoiceReportEngine = { VoiceReportEngineNulo() },
+    crearSesionStore: () -> SesionStore? = { null },
     permisoMicrofono: Boolean = false,
     onPedirPermisoMicrofono: () -> Unit = {},
 ) {
@@ -131,8 +133,8 @@ fun App(
     val viewModel = viewModel { MapaViewModel(repositorio, crearPreferenciasMapa()) }
     val hospitalesViewModel = viewModel { HospitalesViewModel(repositorio) }
     val historialViewModel = viewModel { HistorialViewModel(repositorio) }
-    val despachoViewModel = viewModel { DespachoViewModel(crearDespachoApi()) }
-    val centralViewModel = viewModel { CentralViewModel(crearDespachoApi()) }
+    val despachoViewModel = viewModel { DespachoViewModel(crearDespachoApi(), repositorio, crearSesionStore()) }
+    val centralViewModel = viewModel { CentralViewModel(crearDespachoApi(), crearSesionStore()) }
     val centralState by centralViewModel.uiState.collectAsStateWithLifecycle()
     val reporteVozViewModel = viewModel { ReporteVozViewModel(repositorio, crearMotorVoz()) }
     val despachoState by despachoViewModel.uiState.collectAsStateWithLifecycle()
@@ -193,13 +195,17 @@ fun App(
         destinoPendienteWidget = null
     }
 
+    LaunchedEffect(ubicacionActiva, despachoState.sesion) {
+        despachoViewModel.seguimiento(ubicacionActiva && despachoState.sesion != null)
+    }
+
     if (ubicacionReal != null) {
         LaunchedEffect(ubicacionReal) {
             ubicacionReal.collect { posicion ->
                 if (posicion != null) {
                     viewModel.actualizarUbicacionReal(posicion.punto, posicion.rumbo, posicion.velocidadMs)
                     // modo conductor: manda la posicion al despacho (si inicio sesion)
-                    despachoViewModel.reportarUbicacion(posicion.punto.lat, posicion.punto.lon)
+                    despachoViewModel.reportarUbicacion(posicion.punto.lat, posicion.punto.lon, posicion.rumbo ?: 0f)
                 }
             }
         }
@@ -302,7 +308,7 @@ fun App(
                             onBuscar = { navController.navegarATab(Rutas.HOSPITALES) },
                             modifier = contenido,
                             // el mapa es solo modo oscuro en el rediseno
-                            temaOscuro = true,
+                            temaOscuro = false,
                             onLlegadaVista = viewModel::confirmarLlegada,
                             onToggleTrafico = viewModel::alternarTrafico,
                             onAbrirReporteVoz = { if (uiState.reporteVozActivo) mostrarReporteVoz = true },
@@ -368,6 +374,7 @@ fun App(
                             onCerrarSesion = { despachoViewModel.cerrarSesion() },
                             onActualizar = despachoViewModel::refrescar,
                             onAvanzar = despachoViewModel::avanzar,
+                            onRecogerPaciente = despachoViewModel::recogerPaciente,
                             modifier = conFondo,
                         )
                     }

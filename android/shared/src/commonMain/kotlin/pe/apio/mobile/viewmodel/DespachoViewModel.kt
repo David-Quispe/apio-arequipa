@@ -14,8 +14,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import pe.apio.mobile.datos.ApioRepository
+import pe.apio.mobile.datos.CaminoDespacho
+import pe.apio.mobile.datos.SesionStore
 import pe.apio.mobile.modelo.AmbulanciaDto
 import pe.apio.mobile.modelo.EmergenciaDto
+import pe.apio.mobile.modelo.Hospital
+import pe.apio.mobile.modelo.LatLon
 import pe.apio.mobile.modelo.SesionDespacho
 import pe.apio.mobile.red.DespachoApi
 import pe.apio.mobile.red.DespachoApiException
@@ -26,6 +31,13 @@ internal const val SONDEO_DESPACHO_MS = 10_000L
 // Minimo entre dos envios de ubicacion al servidor (el GPS puede emitir mas seguido).
 private val INTERVALO_UBICACION = 5.seconds
 
+// Con el GPS activo se envia la posicion cada tanto aunque la ambulancia no se
+// mueva: asi la web sabe que el conductor sigue conectado.
+internal const val LATIDO_UBICACION_MS = 10_000L
+
+// Cada cuanto se recalcula la ruta del conductor mientras se mueve.
+private val INTERVALO_RUTA = 30.seconds
+
 data class DespachoUiState(
     val sesion: SesionDespacho? = null,
     val ambulancia: AmbulanciaDto? = null,
@@ -34,7 +46,42 @@ data class DespachoUiState(
     val cargando: Boolean = false,
     val mensaje: String? = null,
     val ubicacionEnviada: Boolean = false,
-)
+    /** Ultima posicion del GPS real, para el mapa del conductor. */
+    val posicion: LatLon? = null,
+    val rumbo: Float = 0f,
+    val camino: CaminoDespacho? = null,
+    val errorRuta: String? = null,
+    /** Con el paciente recogido, la ruta cambia hacia el hospital base. */
+    val pacienteABordo: Boolean = false,
+    val hospitalBase: Hospital? = null,
+) {
+    /** A donde tiene que ir el conductor ahora. */
+    val destino: LatLon?
+        get() = emergencia?.let { e ->
+            if (pacienteABordo) hospitalBase?.posicion else LatLon(e.latitud, e.longitud)
+        }
+}
+
+// Palabras que no distinguen un establecimiento de otro.
+private val PALABRAS_GENERICAS = setOf("HOSPITAL", "REGIONAL", "NACIONAL", "CLINICA", "CENTRO", "SALUD", "DE", "DEL", "LA", "EL")
+
+private fun palabrasClave(nombre: String): Set<String> =
+    nombre.uppercase()
+        .replace('Á', 'A').replace('É', 'E').replace('Í', 'I').replace('Ó', 'O').replace('Ú', 'U')
+        .split(Regex("[^A-ZÑ0-9]+"))
+        .filter { it.isNotEmpty() && it !in PALABRAS_GENERICAS }
+        .toSet()
+
+/** El servidor de despacho y el de rutas no escriben igual los nombres
+ * ("Hospital X" / "Hospital Regional X"): se comparan las palabras propias. */
+internal fun buscarHospitalBase(nombre: String, hospitales: List<Hospital>): Hospital? {
+    hospitales.find { it.nombre.trim().equals(nombre.trim(), ignoreCase = true) }?.let { return it }
+    val buscadas = palabrasClave(nombre)
+    if (buscadas.isEmpty()) return null
+    return hospitales
+        .filter { palabrasClave(it.nombre).containsAll(buscadas) }
+        .minByOrNull { palabrasClave(it.nombre).size }
+}
 
 /**
  * ViewModel del modo conductor (idea A de la integracion con apio-microservicios):
@@ -42,7 +89,11 @@ data class DespachoUiState(
  * consulta la emergencia que le asignaron y avanza su estado (EN_RUTA, ATENDIDA).
  * [api] es null en el @Preview: la pantalla avisa que no esta disponible.
  */
-class DespachoViewModel(private val api: DespachoApi?) : ViewModel() {
+class DespachoViewModel(
+    private val api: DespachoApi?,
+    private val repositorio: ApioRepository? = null,
+    private val sesiones: SesionStore? = null,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DespachoUiState())
     val uiState: StateFlow<DespachoUiState> = _uiState.asStateFlow()
@@ -51,6 +102,17 @@ class DespachoViewModel(private val api: DespachoApi?) : ViewModel() {
 
     private var sondeoJob: Job? = null
     private var marcaUltimoEnvio: TimeMark? = null
+    private var claveRuta: String? = null
+    private var marcaRuta: TimeMark? = null
+    private var latidoJob: Job? = null
+
+    init {
+        // si el token ya vencio, la primera consulta devuelve 401 y se vuelve al login
+        sesiones?.leer()?.takeIf { it.rol == "CONDUCTOR" && api != null }?.let { guardada ->
+            _uiState.update { it.copy(sesion = guardada) }
+            iniciarSondeo()
+        }
+    }
 
     fun iniciarSesion(email: String, password: String) {
         val servicio = api ?: return
@@ -66,6 +128,7 @@ class DespachoViewModel(private val api: DespachoApi?) : ViewModel() {
                     return@launch
                 }
                 val ambulancia = servicio.miAmbulancia(sesion.token)
+                sesiones?.guardar(sesion)
                 _uiState.update { it.copy(sesion = sesion, ambulancia = ambulancia, cargando = false) }
                 iniciarSondeo()
             } catch (e: CancellationException) {
@@ -82,7 +145,12 @@ class DespachoViewModel(private val api: DespachoApi?) : ViewModel() {
     fun cerrarSesion(mensaje: String? = null) {
         sondeoJob?.cancel()
         sondeoJob = null
+        seguimiento(false)
         marcaUltimoEnvio = null
+        claveRuta = null
+        marcaRuta = null
+        // solo borra la sesion propia, no la que haya guardado la central
+        if (_uiState.value.sesion != null) sesiones?.borrar()
         _uiState.value = DespachoUiState(mensaje = mensaje)
     }
 
@@ -114,16 +182,41 @@ class DespachoViewModel(private val api: DespachoApi?) : ViewModel() {
     }
 
     /** Lo llama App() con cada posicion del GPS real; se manda como maximo una cada 5 s. */
-    fun reportarUbicacion(latitud: Double, longitud: Double) {
-        val sesion = _uiState.value.sesion ?: return
-        val ambulancia = _uiState.value.ambulancia ?: return
-        val servicio = api ?: return
+    fun reportarUbicacion(latitud: Double, longitud: Double, rumbo: Float = 0f) {
+        if (_uiState.value.sesion == null) return
+        _uiState.update { it.copy(posicion = LatLon(latitud, longitud), rumbo = rumbo) }
+        actualizarRuta()
         val marca = marcaUltimoEnvio
         if (marca != null && marca.elapsedNow() < INTERVALO_UBICACION) return
+        enviarUbicacion()
+    }
+
+    /** GPS activado o detenido por el conductor. */
+    fun seguimiento(activo: Boolean) {
+        if (!activo) {
+            latidoJob?.cancel()
+            latidoJob = null
+            return
+        }
+        if (latidoJob?.isActive == true) return
+        latidoJob = viewModelScope.launch {
+            while (isActive) {
+                delay(LATIDO_UBICACION_MS)
+                enviarUbicacion()
+            }
+        }
+    }
+
+    /** Manda la ultima posicion conocida. */
+    private fun enviarUbicacion() {
+        val sesion = _uiState.value.sesion ?: return
+        val ambulancia = _uiState.value.ambulancia ?: return
+        val posicion = _uiState.value.posicion ?: return
+        val servicio = api ?: return
         marcaUltimoEnvio = TimeSource.Monotonic.markNow()
         viewModelScope.launch {
             try {
-                servicio.actualizarUbicacion(sesion.token, ambulancia.id, latitud, longitud)
+                servicio.actualizarUbicacion(sesion.token, ambulancia.id, posicion.lat, posicion.lon)
                 _uiState.update { it.copy(ubicacionEnviada = true) }
             } catch (e: CancellationException) {
                 throw e
@@ -131,6 +224,60 @@ class DespachoViewModel(private val api: DespachoApi?) : ViewModel() {
                 if (e.codigo == 401) cerrarSesion("Tu sesion expiro, inicia sesion otra vez")
             } catch (_: Exception) {
                 // sin red: se reintenta con la proxima posicion
+            }
+        }
+    }
+
+    /** El conductor recogio al paciente: la ruta pasa a su hospital base. */
+    fun recogerPaciente() {
+        val repo = repositorio ?: return
+        val nombre = _uiState.value.ambulancia?.hospitalBaseNombre ?: return
+        viewModelScope.launch {
+            val hospital = try {
+                buscarHospitalBase(nombre, repo.obtenerHospitales().hospitales)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (hospital == null) {
+                _uiState.update { it.copy(mensaje = "No se encontro la ubicacion de $nombre") }
+                return@launch
+            }
+            _uiState.update { it.copy(pacienteABordo = true, hospitalBase = hospital, mensaje = null) }
+            actualizarRuta()
+        }
+    }
+
+    /** Pide la ruta si cambio el destino o si ya paso un rato. */
+    private fun actualizarRuta() {
+        val repo = repositorio ?: return
+        val estado = _uiState.value
+        val emergencia = estado.emergencia
+        val destino = estado.destino
+        if (emergencia == null || destino == null) {
+            claveRuta = null
+            _uiState.update { it.copy(camino = null, errorRuta = null) }
+            return
+        }
+        val origen = estado.posicion
+            ?: estado.ambulancia?.let { LatLon(it.latitud, it.longitud) }
+            ?: return
+        val clave = "${emergencia.id}-${estado.pacienteABordo}-${estado.posicion != null}"
+        val cambio = clave != claveRuta
+        val marca = marcaRuta
+        if (!cambio && marca != null && marca.elapsedNow() < INTERVALO_RUTA) return
+        claveRuta = clave
+        marcaRuta = TimeSource.Monotonic.markNow()
+        if (cambio) _uiState.update { it.copy(camino = null, errorRuta = null) }
+        viewModelScope.launch {
+            try {
+                val camino = repo.obtenerCamino(origen, destino)
+                if (claveRuta == clave) _uiState.update { it.copy(camino = camino, errorRuta = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (claveRuta == clave) _uiState.update { it.copy(errorRuta = "No se pudo calcular la ruta") }
             }
         }
     }
@@ -147,14 +294,23 @@ class DespachoViewModel(private val api: DespachoApi?) : ViewModel() {
 
     private suspend fun consultarEmergencia() {
         val sesion = _uiState.value.sesion ?: return
-        val ambulancia = _uiState.value.ambulancia ?: return
         val servicio = api ?: return
         try {
+            // con una sesion recordada la ambulancia todavia no se leyo
+            val ambulancia = _uiState.value.ambulancia
+                ?: servicio.miAmbulancia(sesion.token).also { a -> _uiState.update { it.copy(ambulancia = a) } }
             val lista = servicio.emergencias(sesion.token)
             val mia = lista
                 .filter { it.ambulanciaAsignadaId == ambulancia.id && (it.estado == "ASIGNADA" || it.estado == "EN_RUTA") }
                 .maxByOrNull { it.id }
-            _uiState.update { it.copy(emergencia = mia) }
+            _uiState.update {
+                if (it.emergencia?.id == mia?.id) it.copy(emergencia = mia)
+                else it.copy(emergencia = mia, pacienteABordo = false, hospitalBase = null)
+            }
+            // el estado de la ambulancia cambia en el servidor (asignada, libre): se vuelve a leer
+            val actual = servicio.miAmbulancia(sesion.token)
+            _uiState.update { it.copy(ambulancia = actual) }
+            actualizarRuta()
         } catch (e: CancellationException) {
             throw e
         } catch (e: DespachoApiException) {
