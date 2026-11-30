@@ -65,7 +65,8 @@ class RetrofitApioApi(baseUrl: String) : ApioApi {
 
     override fun cerrar() {
         okHttp.dispatcher.executorService.shutdown()
-        okHttp.connectionPool.evictAll()
+        // Cerrar conexiones HTTPS escribe en la red: no puede ir en el hilo principal.
+        Thread { okHttp.connectionPool.evictAll() }.start()
     }
 
     /** Un HTTP 4xx/5xx del backend se convierte en [ApioApiException] con su
