@@ -16,6 +16,7 @@
     </domain-config>
     <domain-config>
         <domain includeSubdomains="false">apio-arequipa.duckdns.org</domain>
+        <domain includeSubdomains="false">apio-centrral.duckdns.org</domain>
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/apio_chain" />
