@@ -1,5 +1,6 @@
 package pe.apio.mobile.ui.pantallas
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -62,7 +63,7 @@ fun PantallaHistorial(
     val hoy = diaLocal(Clock.System.now().toEpochMilliseconds())
     val grupos = historial.groupBy { diaLocal(it.fechaMs) }
 
-    Box(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize().statusBarsPadding()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),

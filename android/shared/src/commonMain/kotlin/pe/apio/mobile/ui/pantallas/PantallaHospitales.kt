@@ -1,5 +1,6 @@
 package pe.apio.mobile.ui.pantallas
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -87,7 +88,7 @@ fun PantallaHospitales(
         .map { it to distanciaLineaRectaM(origen, it.posicion) }
         .sortedBy { it.second }
 
-    Box(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize().statusBarsPadding()) {
     pe.apio.mobile.ui.theme.FondoNervaduras(Modifier.fillMaxSize())
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

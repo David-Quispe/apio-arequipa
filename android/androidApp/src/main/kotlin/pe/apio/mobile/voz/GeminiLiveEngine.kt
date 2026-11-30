@@ -17,11 +17,13 @@ import com.google.firebase.ai.type.Voice
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.liveGenerationConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
@@ -37,6 +39,9 @@ private const val MODELO_LIVE = "gemini-2.5-flash-native-audio-preview-12-2025"
 // pocas veces antes de darse por vencido.
 private const val MAX_REINTENTOS = 3
 private const val ESPERA_RECONEXION_MS = 2_000L
+private const val ESPERA_SONDEO_MS = 500L
+private const val ESPERA_DESPEDIDA_MS = 4_000L
+private val TOKEN_CONTROL = Regex("<ctrl\\d+>")
 
 private const val CLAVE_ACTUALIZAR_CAMPO = "actualizar_campo"
 private const val CLAVE_MARCAR_PENDIENTE = "marcar_campo_pendiente"
@@ -138,17 +143,33 @@ class GeminiLiveEngine : VoiceReportEngine {
                 )
                 val sesion = modelo.connect()
                 _estadoSesion.value = EstadoSesionVoz.Escuchando
-                // No vuelve hasta que la sesion termina (el paramedico cierra la
-                // pantalla -> detener() cancela la corrutina que llama a iniciar()).
-                sesion.startAudioConversation(
-                    functionCallHandler = ::manejarLlamadaFuncion,
-                    transcriptHandler = ::manejarTranscripcion,
-                    goAwayHandler = {
-                        // El servidor avisa que va a cortar la conexion (limite de
-                        // duracion de la sesion); el while de arriba reconecta solo.
-                    },
-                )
-                sesion.close()
+                try {
+                    // Vuelve enseguida: el audio sigue en segundo plano, por eso
+                    // hay que esperar aca antes de cerrar la sesion.
+                    sesion.startAudioConversation(
+                        functionCallHandler = ::manejarLlamadaFuncion,
+                        transcriptHandler = ::manejarTranscripcion,
+                        goAwayHandler = {
+                            // El servidor avisa que va a cortar la conexion (limite de
+                            // duracion de la sesion); el while de arriba reconecta solo.
+                        },
+                    )
+                    while (!sesion.isClosed() && _estadoSesion.value == EstadoSesionVoz.Escuchando) {
+                        delay(ESPERA_SONDEO_MS)
+                    }
+                    // Deja que se escuche la despedida del asistente.
+                    if (_estadoSesion.value == EstadoSesionVoz.Finalizada) delay(ESPERA_DESPEDIDA_MS)
+                } finally {
+                    // Tambien al salir de la pantalla (corrutina cancelada).
+                    withContext(NonCancellable) {
+                        sesion.stopAudioConversation()
+                        sesion.close()
+                    }
+                }
+                if (_estadoSesion.value == EstadoSesionVoz.Inactiva) return
+                if (_estadoSesion.value == EstadoSesionVoz.Escuchando) {
+                    _estadoSesion.value = EstadoSesionVoz.Error("Se corto la conexion con el asistente de voz")
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -171,19 +192,35 @@ class GeminiLiveEngine : VoiceReportEngine {
     /** [entrada] es lo que dijo el paramedico, [salida] lo que responde la IA
      * (solo uno de los dos llega no-nulo por evento). */
     private fun manejarTranscripcion(entrada: Transcription?, salida: Transcription?) {
-        entrada?.text?.takeIf { it.isNotBlank() }?.let {
-            _transcripcion.update { lista -> lista + TurnoTranscripcion(Hablante.PARAMEDICO, it) }
-        }
-        salida?.text?.takeIf { it.isNotBlank() }?.let {
-            _transcripcion.update { lista -> lista + TurnoTranscripcion(Hablante.ASISTENTE, it) }
+        entrada?.text?.let { agregarFragmento(Hablante.PARAMEDICO, it) }
+        salida?.text?.let { agregarFragmento(Hablante.ASISTENTE, it) }
+    }
+
+    /** La transcripcion llega en pedacitos: se juntan en una sola burbuja
+     * mientras hable la misma persona. */
+    private fun agregarFragmento(hablante: Hablante, texto: String) {
+        val limpio = sinTokensDeControl(texto)
+        if (limpio.isBlank()) return
+        _transcripcion.update { lista ->
+            val ultimo = lista.lastOrNull()
+            if (ultimo?.hablante == hablante) {
+                lista.dropLast(1) + ultimo.copy(texto = ultimo.texto + limpio)
+            } else {
+                lista + TurnoTranscripcion(hablante, limpio.trimStart())
+            }
         }
     }
+
+    /** El modelo de audio a veces filtra marcas internas como <ctrl46>. */
+    private fun sinTokensDeControl(texto: String) = texto.replace(TOKEN_CONTROL, "")
 
     private fun manejarLlamadaFuncion(llamada: FunctionCallPart): FunctionResponsePart {
         val respuesta = when (llamada.name) {
             CLAVE_ACTUALIZAR_CAMPO -> {
-                val campo = llamada.args["campo"]?.jsonPrimitive?.content?.let(CampoReporte::porClave)
+                val campo = llamada.args["campo"]?.jsonPrimitive?.content
+                    ?.let { CampoReporte.porClave(sinTokensDeControl(it).trim()) }
                 val valor = llamada.args["valor"]?.jsonPrimitive?.content
+                    ?.let { sinTokensDeControl(it).trim() }
                 if (campo != null && valor != null) {
                     _reporte.update { it.conValor(campo, valor) }
                     exito()
@@ -192,7 +229,8 @@ class GeminiLiveEngine : VoiceReportEngine {
                 }
             }
             CLAVE_MARCAR_PENDIENTE -> {
-                val campo = llamada.args["campo"]?.jsonPrimitive?.content?.let(CampoReporte::porClave)
+                val campo = llamada.args["campo"]?.jsonPrimitive?.content
+                    ?.let { CampoReporte.porClave(sinTokensDeControl(it).trim()) }
                 if (campo != null) {
                     _reporte.update { it.conPendiente(campo) }
                     exito()

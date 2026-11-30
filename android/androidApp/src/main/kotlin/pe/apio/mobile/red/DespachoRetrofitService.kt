@@ -1,6 +1,7 @@
 package pe.apio.mobile.red
 
 import pe.apio.mobile.modelo.AmbulanciaDto
+import pe.apio.mobile.modelo.CrearEmergenciaRequest
 import pe.apio.mobile.modelo.EmergenciaDto
 import pe.apio.mobile.modelo.EstadoRequest
 import pe.apio.mobile.modelo.LoginDespachoRequest
@@ -28,6 +29,15 @@ interface DespachoRetrofitService {
 
     @GET("api/emergencias")
     suspend fun emergencias(@Header("Authorization") autorizacion: String): List<EmergenciaDto>
+
+    @GET("api/flota/ambulancias")
+    suspend fun ambulancias(@Header("Authorization") autorizacion: String): List<AmbulanciaDto>
+
+    @POST("api/emergencias")
+    suspend fun crearEmergencia(
+        @Header("Authorization") autorizacion: String,
+        @Body datos: CrearEmergenciaRequest,
+    ): EmergenciaDto
 
     @PATCH("api/flota/ambulancias/{id}/ubicacion")
     suspend fun actualizarUbicacion(

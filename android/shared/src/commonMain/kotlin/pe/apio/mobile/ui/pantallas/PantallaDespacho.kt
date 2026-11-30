@@ -1,13 +1,22 @@
 package pe.apio.mobile.ui.pantallas
 
+import pe.apio.mobile.ui.componentes.BannerApio
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import pe.apio.mobile.mapa.MapaApio
+import pe.apio.mobile.modelo.Hospital
+import pe.apio.mobile.modelo.LatLon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,13 +46,31 @@ fun PantallaDespacho(
     onCerrarSesion: () -> Unit,
     onActualizar: () -> Unit,
     onAvanzar: (String) -> Unit,
+    onRecogerPaciente: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Con la sesion iniciada el conductor siempre ve el mapa
+    if (estado.sesion != null && estado.ambulancia != null) {
+        VistaMapa(
+            estado = estado,
+            seguimientoActivo = seguimientoActivo,
+            onToggleSeguimiento = onToggleSeguimiento,
+            onAvanzar = onAvanzar,
+            onRecogerPaciente = onRecogerPaciente,
+            onCerrarSesion = onCerrarSesion,
+            modifier = modifier,
+        )
+        return
+    }
+
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+        modifier = modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Despacho", style = MaterialTheme.typography.headlineMedium)
+        BannerApio(
+            titulo = estado.ambulancia?.hospitalBaseNombre ?: "Despacho",
+            detalle = estado.sesion?.let { "Hola, ${it.nombre}" } ?: "Modo conductor",
+        )
 
         if (!disponible) {
             Text("El modo despacho no esta disponible en esta vista previa.")
@@ -53,14 +80,9 @@ fun PantallaDespacho(
         if (estado.sesion == null) {
             FormularioLogin(cargando = estado.cargando, onIniciarSesion = onIniciarSesion)
         } else {
-            PanelConductor(
-                estado = estado,
-                seguimientoActivo = seguimientoActivo,
-                onToggleSeguimiento = onToggleSeguimiento,
-                onCerrarSesion = onCerrarSesion,
-                onActualizar = onActualizar,
-                onAvanzar = onAvanzar,
-            )
+            Text("Cargando tu ambulancia...")
+            OutlinedButton(onClick = onActualizar, modifier = Modifier.fillMaxWidth()) { Text("Reintentar") }
+            OutlinedButton(onClick = onCerrarSesion, modifier = Modifier.fillMaxWidth()) { Text("Cerrar sesion") }
         }
 
         estado.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -97,64 +119,116 @@ private fun FormularioLogin(cargando: Boolean, onIniciarSesion: (String, String)
     }
 }
 
+/** Mapa a pantalla completa. Sin emergencia muestra la ambulancia; con una,
+ * la ruta al paciente (o al hospital base) y los botones para avanzarla. */
 @Composable
-private fun PanelConductor(
+private fun VistaMapa(
     estado: DespachoUiState,
     seguimientoActivo: Boolean,
     onToggleSeguimiento: () -> Unit,
-    onCerrarSesion: () -> Unit,
-    onActualizar: () -> Unit,
     onAvanzar: (String) -> Unit,
+    onRecogerPaciente: () -> Unit,
+    onCerrarSesion: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val ambulancia = estado.ambulancia
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Hola, ${estado.sesion?.nombre ?: ""}", style = MaterialTheme.typography.titleMedium)
-            if (ambulancia != null) {
-                Text("Ambulancia ${ambulancia.placa} (${ambulancia.tipo})")
-                Text("Estado: ${ambulancia.estado}")
-                ambulancia.hospitalBaseNombre?.let { Text("Base: $it") }
-            }
-            Text(
-                if (seguimientoActivo) "GPS activo: tu ubicacion se envia al despacho cada 5 s"
-                else "GPS apagado: el despacho no ve tu ubicacion",
+    val emergencia = estado.emergencia
+    val ambulancia = estado.ambulancia ?: return
+    val camino = estado.camino
+    val origen = estado.posicion ?: LatLon(ambulancia.latitud, ambulancia.longitud)
+    val enRuta = emergencia?.estado == "EN_RUTA"
+    var siguiendo by remember { mutableStateOf(true) }
+    val destino = estado.destino
+    val nombreDestino = if (estado.pacienteABordo) {
+        estado.hospitalBase?.nombre ?: "Hospital base"
+    } else {
+        "Paciente"
+    }
+    val marcador = destino?.let { listOf(Hospital(nombre = nombreDestino, tipo = "Otro", posicion = it)) }.orEmpty()
+
+    Column(modifier = modifier) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            MapaApio(
+                modifier = Modifier.fillMaxSize(),
+                origen = origen,
+                rumbo = estado.rumbo,
+                hospitales = marcador,
+                rutaPuntos = camino?.puntos.orEmpty(),
+                modoNavegacion = enRuta && seguimientoActivo && estado.posicion != null && camino != null,
+                siguiendoCamara = siguiendo,
+                onCamaraMovidaPorUsuario = { siguiendo = false },
             )
-            Button(onClick = onToggleSeguimiento, modifier = Modifier.fillMaxWidth()) {
-                Text(if (seguimientoActivo) "Detener GPS" else "Activar GPS")
+            if (!siguiendo) {
+                Button(
+                    onClick = { siguiendo = true },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                ) { Text("Centrar") }
             }
         }
-    }
-
-    val emergencia = estado.emergencia
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             if (emergencia == null) {
                 Text("Sin emergencia asignada", style = MaterialTheme.typography.titleMedium)
-                Text("Esperando que el despachador te asigne una. Se revisa solo cada 10 s.")
+                Text("${ambulancia.placa} · ${ambulancia.estado}")
+                ambulancia.hospitalBaseNombre?.let { Text("Base: $it") }
+                Text(
+                    if (seguimientoActivo) "GPS activo: el despacho ve tu ubicacion"
+                    else "GPS apagado: el despacho no ve tu ubicacion",
+                )
+                Button(onClick = onToggleSeguimiento, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (seguimientoActivo) "Detener GPS" else "Activar GPS")
+                }
+                OutlinedButton(onClick = onCerrarSesion, modifier = Modifier.fillMaxWidth()) {
+                    Text("Cerrar sesion")
+                }
             } else {
-                Text("Emergencia #${emergencia.id} (${emergencia.estado})", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (estado.pacienteABordo) "Hacia $nombreDestino" else "Emergencia #${emergencia.id}: ir al paciente",
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 emergencia.descripcion?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                emergencia.etaMinutos?.let { Text("Llegada estimada: ${it.roundToInt()} min") }
-                emergencia.distanciaMetros?.let { Text("Distancia: ${(it / 100).roundToInt() / 10.0} km") }
-                Text("Ubicacion: ${emergencia.latitud}, ${emergencia.longitud}")
-                if (emergencia.estado == "ASIGNADA") {
+                when {
+                    camino != null -> Text(
+                        "${(camino.tiempoS / 60).roundToInt().coerceAtLeast(1)} min · " +
+                            "${(camino.distanciaM / 100).roundToInt() / 10.0} km",
+                    )
+                    estado.errorRuta != null -> Text(estado.errorRuta, color = MaterialTheme.colorScheme.error)
+                    else -> Text("Calculando ruta...")
+                }
+                if (!seguimientoActivo) {
+                    OutlinedButton(onClick = onToggleSeguimiento, modifier = Modifier.fillMaxWidth()) {
+                        Text("Activar GPS")
+                    }
+                }
+                if (!enRuta) {
                     Button(
-                        onClick = { onAvanzar("EN_RUTA") },
+                        onClick = {
+                            if (!seguimientoActivo) onToggleSeguimiento()
+                            siguiendo = true
+                            onAvanzar("EN_RUTA")
+                        },
                         enabled = !estado.cargando,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Voy en camino") }
-                }
-                if (emergencia.estado == "EN_RUTA") {
-                    Button(
+                } else {
+                    if (!estado.pacienteABordo && ambulancia.hospitalBaseNombre != null) {
+                        Button(
+                            onClick = {
+                                siguiendo = true
+                                onRecogerPaciente()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Paciente a bordo: ir al hospital") }
+                    }
+                    OutlinedButton(
                         onClick = { onAvanzar("ATENDIDA") },
                         enabled = !estado.cargando,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Marcar atendida") }
                 }
             }
+            estado.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }
-
-    OutlinedButton(onClick = onActualizar, modifier = Modifier.fillMaxWidth()) { Text("Actualizar ahora") }
-    OutlinedButton(onClick = onCerrarSesion, modifier = Modifier.fillMaxWidth()) { Text("Cerrar sesion") }
 }

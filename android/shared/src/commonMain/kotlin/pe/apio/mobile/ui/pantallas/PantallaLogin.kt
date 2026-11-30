@@ -2,6 +2,8 @@ package pe.apio.mobile.ui.pantallas
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,27 +34,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pe.apio.mobile.ui.componentes.ApioButton
-import pe.apio.mobile.ui.componentes.ApioButtonSecundario
 import pe.apio.mobile.ui.theme.ApioColors
 import pe.apio.mobile.ui.theme.ApioLogo
 import pe.apio.mobile.ui.theme.ApioShapes
 import pe.apio.mobile.ui.theme.FondoNervaduras
+import pe.apio.mobile.ui.theme.PaisajeApio
 
-/** Rol elegido en el selector segmentado del login (spec 04). Solo
- * [PARAMEDICO] y [CONDUCTOR] tienen flujo real -- ver nota en [onIngresar]. */
+/** Rol elegido en el selector segmentado del login (spec 04). */
 enum class RolLogin { PARAMEDICO, CONDUCTOR, DESPACHO }
 
 /**
  * Pantalla "04 · Inicio de sesión" del rediseño. APIO no tiene un backend de
  * autenticación propio para paramédicos: ese rol entra directo al mapa (es
- * una puerta de acceso local, no una cuenta real). El rol Conductor sí inicia
- * sesión de verdad contra apio-microservicios (ver [DespachoViewModel.iniciarSesion]);
- * el rol Despacho (despachador) no tiene backend todavía y queda marcado
- * como no disponible.
+ * una puerta de acceso local, no una cuenta real). Los roles Conductor y
+ * Despacho inician sesión de verdad contra apio-microservicios (ver
+ * DespachoViewModel y CentralViewModel).
  */
 @Composable
 fun PantallaLogin(
@@ -59,6 +61,7 @@ fun PantallaLogin(
     mensajeError: String?,
     onIngresarParamedico: () -> Unit,
     onIngresarConductor: (correo: String, clave: String) -> Unit,
+    onIngresarDespacho: (correo: String, clave: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var rol by rememberSaveable { mutableStateOf(RolLogin.PARAMEDICO) }
@@ -67,12 +70,14 @@ fun PantallaLogin(
 
     Box(modifier.fillMaxSize().background(ApioColors.forest)) {
         FondoNervaduras(Modifier.fillMaxSize())
+        PaisajeApio(Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomCenter))
         Column(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .padding(horizontal = 24.dp)
-                .padding(top = 32.dp, bottom = 24.dp),
+                .padding(top = 32.dp, bottom = 166.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(ApioLogo, contentDescription = null, tint = androidx.compose.ui.graphics.Color.Unspecified, modifier = Modifier.size(72.dp))
@@ -118,15 +123,14 @@ fun PantallaLogin(
                             null
                         },
                     )
-                    Spacer(Modifier.height(10.dp))
-                    ApioButtonSecundario("Ingresar con código de unidad", onClick = {}, modifier = Modifier.fillMaxWidth())
                 } else {
-                    Text(
-                        "El modo despacho (central de emergencias) todavía no tiene backend propio: " +
-                            "por ahora solo está disponible el modo conductor.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ApioColors.amber,
-                        textAlign = TextAlign.Center,
+                    CamposCredenciales(correo, { correo = it }, clave, { clave = it })
+                    Spacer(Modifier.height(16.dp))
+                    ApioButton(
+                        if (cargando) "Entrando…" else "Ingresar a la central",
+                        onClick = { onIngresarDespacho(correo, clave) },
+                        habilitado = !cargando && correo.isNotBlank() && clave.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -195,6 +199,7 @@ private fun CamposCredenciales(
     clave: String,
     onClave: (String) -> Unit,
 ) {
+    var verClave by rememberSaveable { mutableStateOf(false) }
     val colores = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = ApioColors.apio,
         unfocusedBorderColor = ApioColors.line,
@@ -220,7 +225,12 @@ private fun CamposCredenciales(
             onValueChange = onClave,
             label = { Text("Contraseña") },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = if (verClave) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                TextButton(onClick = { verClave = !verClave }) {
+                    Text(if (verClave) "Ocultar" else "Ver", color = ApioColors.apio)
+                }
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             shape = ApioShapes.tarjetaMedia,
             colors = colores,

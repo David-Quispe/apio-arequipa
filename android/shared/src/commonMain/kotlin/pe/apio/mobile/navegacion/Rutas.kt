@@ -11,6 +11,7 @@ object Rutas {
     const val HISTORIAL = "historial"
     const val PERFIL = "perfil"
     const val DESPACHO = "despacho"
+    const val CENTRAL = "central"
     const val CONFIGURACION = "configuracion"
     const val REPORTE_VOZ = "reporte_voz"
 

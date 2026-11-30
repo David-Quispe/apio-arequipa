@@ -48,6 +48,9 @@ data class EmergenciaDto(
 data class UbicacionRequest(val latitud: Double, val longitud: Double)
 
 @Serializable
+data class CrearEmergenciaRequest(val latitud: Double, val longitud: Double, val descripcion: String)
+
+@Serializable
 data class EstadoRequest(val estado: String)
 
 /** Cuerpo de error de los microservicios: {"momento", "status", "mensaje"}. */
