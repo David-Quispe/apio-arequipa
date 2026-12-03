@@ -442,21 +442,13 @@ private fun ContenidoNavegacion(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(bottom = 5.dp),
                 )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "· ${formatearKmCorto(ruta.distanciaM)}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    // sin esto "· 0.6 km" se partia en dos lineas
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(bottom = 7.dp),
-                )
             }
             // Dos lineas: con una sola, "CLINICA SAN JUAN DE DIOS" quedaba en
             // "CLINICA SAN JUA..." y el conductor no veia a donde iba.
+            // La distancia va aca y no al lado del ETA: ahi "· 3.1 km" no
+            // entraba junto al microfono y "Terminar" y salia cortado.
             Text(
-                ruta.destino.nombre,
+                "${formatearKmCorto(ruta.distanciaM)} · ${ruta.destino.nombre}",
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
