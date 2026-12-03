@@ -58,8 +58,9 @@ Reglas estrictas:
 - Si el paramedico corrige un dato que ya diste por bueno, actualiza ese campo de inmediato con la correccion y segui adelante.
 - Si el paramedico no sabe o no puede dar un dato, marca ese campo como pendiente con marcar_campo_pendiente y segui con el siguiente; no insistas.
 - NUNCA des diagnosticos, consejos medicos ni opiniones clinicas. Solo recoges informacion, no la interpretas.
-- Llama a la funcion actualizar_campo cada vez que consigas un dato nuevo o corregido.
-- Cuando termines todos los campos (o el paramedico diga que el reporte ya esta completo), llama a finalizar_reporte y despidete brevemente.
+- Llama a la funcion actualizar_campo cada vez que consigas un dato nuevo o corregido. Si el paramedico da varios datos en una sola frase, llama a actualizar_campo una vez por cada dato, en ese mismo turno.
+- Cada respuesta de actualizar_campo y marcar_campo_pendiente trae la lista "faltan" con los campos que todavia no tienen valor: sigue preguntando por el primero de esa lista, sin saltarte ninguno.
+- Solo llama a finalizar_reporte cuando "faltan" este vacia. Si la funcion responde que aun faltan campos, sigue preguntando por ellos.
 
 Campos a preguntar, en este orden: edad aproximada, sexo, motivo de la emergencia, nivel de consciencia
 (escala AVPU: alerta, responde a voz, responde a dolor, inconsciente), frecuencia cardiaca, presion arterial,
@@ -67,6 +68,24 @@ SpO2, frecuencia respiratoria, temperatura, alergias, medicacion actual, anteced
 realizadas, y hora de inicio de la emergencia.
 NO preguntes por el hospital de destino ni el tiempo estimado de llegada: esos datos ya los tiene la app.
 """.trimIndent()
+
+/** Instruccion base + estado actual del reporte, para que al reconectar la
+ * sesion (go-away, error transitorio) el modelo no empiece de cero. */
+private fun instruccionConEstado(reporte: ReportePrehospitalario): String {
+    val hechos = CampoReporte.entries.filter { reporte.valor(it).isNotBlank() }
+    if (hechos.isEmpty() && reporte.camposPendientes.isEmpty()) return INSTRUCCION_SISTEMA
+    val listaHechos = hechos.joinToString("; ") { "${it.clave} = ${reporte.valor(it)}" }
+    val listaPendientes = reporte.camposPendientes.joinToString(", ") { it.clave }
+    val listaFaltan = reporte.faltantes().joinToString(", ") { it.clave }
+    return INSTRUCCION_SISTEMA + """
+
+
+        ESTADO ACTUAL (la conversacion se reconecto; NO repitas preguntas ya respondidas):
+        Ya registrados: ${listaHechos.ifEmpty { "ninguno" }}
+        Marcados como pendientes: ${listaPendientes.ifEmpty { "ninguno" }}
+        Faltan por preguntar, en este orden: ${listaFaltan.ifEmpty { "ninguno" }}
+    """.trimIndent()
+}
 
 private val DECLARACIONES_FUNCIONES = listOf(
     FunctionDeclaration(
@@ -138,7 +157,7 @@ class GeminiLiveEngine : VoiceReportEngine {
                         inputAudioTranscription = AudioTranscriptionConfig()
                         outputAudioTranscription = AudioTranscriptionConfig()
                     },
-                    systemInstruction = content { text(INSTRUCCION_SISTEMA) },
+                    systemInstruction = content { text(instruccionConEstado(_reporte.value)) },
                     tools = listOf(Tool.functionDeclarations(DECLARACIONES_FUNCIONES)),
                 )
                 val sesion = modelo.connect()
@@ -239,16 +258,34 @@ class GeminiLiveEngine : VoiceReportEngine {
                 }
             }
             CLAVE_FINALIZAR -> {
-                _reporte.update { it.copy(finalizado = true) }
-                _estadoSesion.value = EstadoSesionVoz.Finalizada
-                exito()
+                val faltan = _reporte.value.faltantes()
+                if (faltan.isEmpty()) {
+                    _reporte.update { it.copy(finalizado = true) }
+                    _estadoSesion.value = EstadoSesionVoz.Finalizada
+                    exito()
+                } else {
+                    // No se puede cerrar con campos vacios: se le dice a la IA
+                    // cuales faltan para que los siga preguntando.
+                    JsonObject(
+                        mapOf(
+                            "ok" to JsonPrimitive(false),
+                            "error" to JsonPrimitive("Aun faltan campos; sigue preguntando"),
+                            "faltan" to JsonPrimitive(faltan.joinToString(", ") { it.clave }),
+                        ),
+                    )
+                }
             }
             else -> error("Funcion desconocida: ${llamada.name}")
         }
         return FunctionResponsePart(llamada.name, respuesta)
     }
 
-    private fun exito() = JsonObject(mapOf("ok" to JsonPrimitive(true)))
+    private fun exito() = JsonObject(
+        mapOf(
+            "ok" to JsonPrimitive(true),
+            "faltan" to JsonPrimitive(_reporte.value.faltantes().joinToString(", ") { it.clave }),
+        ),
+    )
 
     private fun error(mensaje: String) =
         JsonObject(mapOf("ok" to JsonPrimitive(false), "error" to JsonPrimitive(mensaje)))

@@ -47,6 +47,11 @@ data class ReportePrehospitalario(
 ) {
     fun valor(campo: CampoReporte): String = valores[campo] ?: ""
 
+    /** Campos sin valor y que tampoco se marcaron como pendientes (la IA aun
+     * tiene que preguntarlos). */
+    fun faltantes(): List<CampoReporte> =
+        CampoReporte.entries.filter { valor(it).isBlank() && it !in camposPendientes }
+
     fun conValor(campo: CampoReporte, valor: String): ReportePrehospitalario =
         copy(valores = valores + (campo to valor), camposPendientes = camposPendientes - campo)
 
