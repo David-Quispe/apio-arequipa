@@ -60,6 +60,10 @@ import pe.apio.mobile.ui.theme.ApioRojoAlerta
 import pe.apio.mobile.ui.theme.ApioVerde
 import pe.apio.mobile.viewmodel.EstadoRecomendacion
 
+// Alto de la barra flotante de pestañas (64 dp) + su separacion del borde
+// (14 dp) + un respiro, para que la hoja no quede debajo de ella.
+private val ESPACIO_BARRA_FLOTANTE = 90.dp
+
 /**
  * Hoja inferior de la pantalla del mapa (el "Bottom sheet · Ruta" del diseno
  * de Figma). Reemplaza al panel flotante de arriba que tapaba medio mapa.
@@ -99,7 +103,16 @@ fun HojaRuta(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = 8.dp,
     ) {
-        Column(Modifier.fillMaxWidth().animateContentSize()) {
+        // El hueco para la barra flotante (64 dp + 14 dp de separacion del
+        // borde) va FUERA del scroll: antes estaba dentro y la parte de abajo
+        // del area visible quedaba detras de la barra, con "Iniciar ruta"
+        // tapado hasta hacer scroll. En modo conduccion la barra no se muestra.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .animateContentSize()
+                .padding(bottom = if (modoNavegacion) 0.dp else ESPACIO_BARRA_FLOTANTE),
+        ) {
             Asa(
                 onClick = { expandida = !expandida },
                 onDeslizar = { haciaArriba -> expandida = haciaArriba },
@@ -107,12 +120,9 @@ fun HojaRuta(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 470.dp)
+                    .heightIn(max = 400.dp)
                     .verticalScroll(rememberScrollState())
-                    // en modo conduccion la barra flotante esta oculta y la hoja va
-                    // al ras de la pantalla; si no, hay que dejarle sitio o sus
-                    // botones (p.ej. "Iniciar ruta") quedan tapados detras de ella
-                    .padding(start = 20.dp, end = 20.dp, bottom = if (modoNavegacion) 16.dp else 96.dp),
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
             ) {
                 when (estado) {
                     is EstadoPantalla.Vacio -> ContenidoVacio(trafico, expandida, onVerHospitales)
@@ -339,27 +349,9 @@ private fun ContenidoRuta(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
-    if (ruta.privilegiosCruzados.isNotEmpty()) {
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ruta.privilegiosCruzados.forEach { privilegio -> ChipPrivilegio(privilegio) }
-        }
-    }
-
-    if (riesgo != null) {
-        Spacer(Modifier.height(12.dp))
-        BannerRiesgo(riesgo.nivel)
-    }
-
-    if (recomendacion != null && recomendacion !is EstadoRecomendacion.NoDisponible) {
-        Spacer(Modifier.height(8.dp))
-        TarjetaRecomendacionIa(recomendacion)
-    }
-
-    Spacer(Modifier.height(16.dp))
+    // Las acciones van arriba, antes del riesgo y la recomendacion IA (que
+    // pueden ser largas): asi se ven sin tener que deslizar la hoja.
+    Spacer(Modifier.height(14.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Button(
             onClick = onToggleSeguimiento,
@@ -386,6 +378,26 @@ private fun ContenidoRuta(
         FilledTonalIconButton(onClick = onCerrar, modifier = Modifier.size(56.dp)) {
             Icon(IconosApio.Cerrar, contentDescription = "Cerrar ruta")
         }
+    }
+
+    if (ruta.privilegiosCruzados.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ruta.privilegiosCruzados.forEach { privilegio -> ChipPrivilegio(privilegio) }
+        }
+    }
+
+    if (riesgo != null) {
+        Spacer(Modifier.height(12.dp))
+        BannerRiesgo(riesgo.nivel)
+    }
+
+    if (recomendacion != null && recomendacion !is EstadoRecomendacion.NoDisponible) {
+        Spacer(Modifier.height(8.dp))
+        TarjetaRecomendacionIa(recomendacion)
     }
 
     Spacer(Modifier.height(12.dp))
