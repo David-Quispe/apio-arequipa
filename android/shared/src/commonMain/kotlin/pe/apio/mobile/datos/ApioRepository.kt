@@ -82,6 +82,11 @@ class ApioRepository(
         }
     }
 
+    /** Ultima ruta calculada hacia [destinoNombre] que quedo en Room, sin
+     * pedir nada a la red (para retomar un traslado al reabrir la app). */
+    suspend fun obtenerRutaGuardada(destinoNombre: String): EstadoRuta? =
+        cache?.obtenerUltimaRutaCache(destinoNombre)
+
     /** Ruta del conductor hacia un punto cualquiera (el paciente o su base).
      * No se guarda en cache ni en el historial del paramedico. */
     suspend fun obtenerCamino(origen: LatLon, destino: LatLon): CaminoDespacho {

@@ -447,6 +447,9 @@ private fun ContenidoNavegacion(
                     "· ${formatearKmCorto(ruta.distanciaM)}",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // sin esto "· 0.6 km" se partia en dos lineas
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.padding(bottom = 7.dp),
                 )
             }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import pe.apio.mobile.datos.ApioRepository
 import pe.apio.mobile.datos.CacheFalso
+import pe.apio.mobile.datos.PreferenciasMapaEnMemoria
 import pe.apio.mobile.modelo.LatLon
 import pe.apio.mobile.ui.EstadoPantalla
 import kotlin.test.AfterTest
@@ -51,6 +52,54 @@ class MapaViewModelTest {
         // Solo mirar la ruta no es un traslado.
         assertEquals(0, cache.traslados.size)
         vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun al_reabrir_la_app_retoma_el_traslado_a_medias() = runTest {
+        val prefs = PreferenciasMapaEnMemoria()
+        val antes = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            antes.seleccionarHospital(HOSPITAL_PRUEBA)
+            runCurrent()
+        } finally {
+            antes.viewModelScope.cancel()
+        }
+
+        // "Android cerro la app": un ViewModel nuevo con las mismas preferencias y Room.
+        val despues = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            val estado = despues.uiState.value.estado
+            assertIs<EstadoPantalla.Exito>(estado)
+            assertEquals(HOSPITAL_PRUEBA.nombre, estado.ruta.destino.nombre)
+            assertTrue(despues.uiState.value.trasladoRetomado)
+        } finally {
+            despues.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun terminar_el_viaje_no_deja_nada_que_retomar() = runTest {
+        val prefs = PreferenciasMapaEnMemoria()
+        val antes = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            antes.seleccionarHospital(HOSPITAL_PRUEBA)
+            runCurrent()
+            antes.cerrarPanel()
+            runCurrent()
+        } finally {
+            antes.viewModelScope.cancel()
+        }
+
+        val despues = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            assertIs<EstadoPantalla.Vacio>(despues.uiState.value.estado)
+        } finally {
+            despues.viewModelScope.cancel()
+        }
     }
 
     @Test

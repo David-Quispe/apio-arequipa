@@ -218,6 +218,17 @@ fun App(
         }
     }
 
+    // Traslado a medias (Android cerro la app durante el viaje): se vuelve
+    // directo al mapa con la ruta y el GPS real, sin pasar por el login.
+    LaunchedEffect(uiState.trasladoRetomado, rutaActual) {
+        if (!uiState.trasladoRetomado || rutaActual == null) return@LaunchedEffect
+        if (rutaActual == Rutas.LOGIN) {
+            navController.navigate(Rutas.MAPA) { popUpTo(Rutas.LOGIN) { inclusive = true } }
+        }
+        if (!ubicacionActiva) onToggleUbicacion()
+        viewModel.confirmarTrasladoRetomado()
+    }
+
     // Al iniciar sesion desde el login se pasa a la pantalla del rol; si la
     // sesion se cierra (token vencido, etc.) estando ahi, se vuelve al login.
     LaunchedEffect(despachoState.sesion, centralState.sesion, rutaActual) {
