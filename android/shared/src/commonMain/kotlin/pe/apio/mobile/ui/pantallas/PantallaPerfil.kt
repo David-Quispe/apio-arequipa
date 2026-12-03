@@ -65,6 +65,7 @@ fun PantallaPerfil(
     onAbrirConfiguracion: () -> Unit = {},
     onCerrarSesion: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onCambiarRol: () -> Unit = {},
 ) {
     Column(
         modifier
@@ -220,6 +221,17 @@ fun PantallaPerfil(
                 Icon(IconosApio.Cerrar, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Cerrar sesión")
+            }
+        } else {
+            // El paramedico entra sin cuenta y la app lo recuerda: esta es la
+            // forma de volver al login para entrar como conductor o central.
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = onCambiarRol,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = ApioShapes.boton,
+            ) {
+                Text("Cambiar de rol")
             }
         }
 

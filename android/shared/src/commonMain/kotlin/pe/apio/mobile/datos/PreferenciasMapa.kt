@@ -58,6 +58,11 @@ interface PreferenciasMapa {
      * lee del cache de Room (ver ApioRepository.obtenerRutaGuardada). */
     val destinoActivo: Flow<String?>
     suspend fun guardarDestinoActivo(nombre: String?)
+
+    /** El paramedico ya entro alguna vez: la app abre directo en el mapa sin
+     * pasar por el login (se olvida con "Cambiar de rol" en Perfil). */
+    val paramedicoRecordado: Flow<Boolean>
+    suspend fun guardarParamedicoRecordado(recordado: Boolean)
 }
 
 /** Implementacion en memoria para tests y @Preview: no persiste entre
@@ -108,4 +113,8 @@ class PreferenciasMapaEnMemoria : PreferenciasMapa {
     private val estadoDestinoActivo = MutableStateFlow<String?>(null)
     override val destinoActivo: Flow<String?> = estadoDestinoActivo.asStateFlow()
     override suspend fun guardarDestinoActivo(nombre: String?) { estadoDestinoActivo.value = nombre }
+
+    private val estadoParamedicoRecordado = flag(false)
+    override val paramedicoRecordado: Flow<Boolean> = estadoParamedicoRecordado.asStateFlow()
+    override suspend fun guardarParamedicoRecordado(recordado: Boolean) { estadoParamedicoRecordado.value = recordado }
 }

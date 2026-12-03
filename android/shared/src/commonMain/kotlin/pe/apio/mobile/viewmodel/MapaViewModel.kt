@@ -65,6 +65,8 @@ data class MapaUiState(
     // medias: la pantalla vuelve a prender el GPS real (modo conduccion) y
     // llama a confirmarTrasladoRetomado().
     val trasladoRetomado: Boolean = false,
+    // El paramedico ya entro antes: la app salta el login (ver App).
+    val paramedicoRecordado: Boolean = false,
 )
 
 /** Estado de la recomendacion del LLM (Gemini, via backend). Si no esta
@@ -146,6 +148,11 @@ class MapaViewModel(
         }
         viewModelScope.launch {
             preferencias.vozReporteId.collect { id -> _uiState.update { it.copy(vozReporteId = id) } }
+        }
+        viewModelScope.launch {
+            preferencias.paramedicoRecordado.collect { recordado ->
+                _uiState.update { it.copy(paramedicoRecordado = recordado) }
+            }
         }
     }
 
@@ -354,6 +361,22 @@ class MapaViewModel(
     }
 
     // ---- Traslado a medias (la app se cerro durante el viaje) ----
+
+    /** "Ingresar" como paramedico (true) o "Cambiar de rol" en Perfil (false).
+     * El estado cambia al toque, antes de que DataStore termine de guardar:
+     * si no, al volver al login la app lo veria todavia recordado y saltaria
+     * otra vez al mapa. */
+    fun recordarParamedico(recordado: Boolean) {
+        _uiState.update { it.copy(paramedicoRecordado = recordado) }
+        viewModelScope.launch {
+            try {
+                preferencias.guardarParamedicoRecordado(recordado)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     fun confirmarTrasladoRetomado() {
         _uiState.update { it.copy(trasladoRetomado = false) }

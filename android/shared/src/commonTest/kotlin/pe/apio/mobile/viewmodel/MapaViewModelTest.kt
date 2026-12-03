@@ -103,6 +103,39 @@ class MapaViewModelTest {
     }
 
     @Test
+    fun el_paramedico_queda_recordado_hasta_cambiar_de_rol() = runTest {
+        val prefs = PreferenciasMapaEnMemoria()
+        val primera = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            primera.recordarParamedico(true)
+            runCurrent()
+        } finally {
+            primera.viewModelScope.cancel()
+        }
+
+        val segunda = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            assertTrue(segunda.uiState.value.paramedicoRecordado)
+            segunda.recordarParamedico(false)
+            // cambia al toque, sin esperar a que se guarde
+            assertEquals(false, segunda.uiState.value.paramedicoRecordado)
+            runCurrent()
+        } finally {
+            segunda.viewModelScope.cancel()
+        }
+
+        val tercera = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            assertEquals(false, tercera.uiState.value.paramedicoRecordado)
+        } finally {
+            tercera.viewModelScope.cancel()
+        }
+    }
+
+    @Test
     fun el_gps_real_registra_un_solo_traslado_por_viaje() = runTest {
         val vm = crear()
         runCurrent()

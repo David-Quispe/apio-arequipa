@@ -229,6 +229,16 @@ fun App(
         viewModel.confirmarTrasladoRetomado()
     }
 
+    // El paramedico no tiene cuenta: si ya entro antes, la app abre directo
+    // en el mapa (sale de ahi con "Cambiar de rol" en Perfil).
+    LaunchedEffect(uiState.paramedicoRecordado, rutaActual) {
+        if (uiState.paramedicoRecordado && rutaActual == Rutas.LOGIN &&
+            despachoState.sesion == null && centralState.sesion == null
+        ) {
+            navController.navigate(Rutas.MAPA) { popUpTo(Rutas.LOGIN) { inclusive = true } }
+        }
+    }
+
     // Al iniciar sesion desde el login se pasa a la pantalla del rol; si la
     // sesion se cierra (token vencido, etc.) estando ahi, se vuelve al login.
     LaunchedEffect(despachoState.sesion, centralState.sesion, rutaActual) {
@@ -311,6 +321,7 @@ fun App(
                             cargando = despachoState.cargando || centralState.cargando,
                             mensajeError = despachoState.mensaje ?: centralState.mensaje,
                             onIngresarParamedico = {
+                                viewModel.recordarParamedico(true)
                                 navController.navigate(Rutas.MAPA) { popUpTo(Rutas.LOGIN) { inclusive = true } }
                             },
                             // cada intento limpia el error que haya dejado el otro rol
@@ -388,6 +399,10 @@ fun App(
                             onAbrirConfiguracion = { navController.navigate(Rutas.CONFIGURACION) },
                             onCerrarSesion = {
                                 despachoViewModel.cerrarSesion()
+                                navController.navigate(Rutas.LOGIN) { popUpTo(0) }
+                            },
+                            onCambiarRol = {
+                                viewModel.recordarParamedico(false)
                                 navController.navigate(Rutas.LOGIN) { popUpTo(0) }
                             },
                             modifier = conFondo,

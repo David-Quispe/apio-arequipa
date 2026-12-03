@@ -24,6 +24,7 @@ private val CLAVE_SIRENA_SINCRONIZADA = booleanPreferencesKey("sirena_sincroniza
 private val CLAVE_AHORRO_DATOS = booleanPreferencesKey("ahorro_datos")
 private val CLAVE_VOZ_REPORTE_ID = stringPreferencesKey("voz_reporte_id")
 private val CLAVE_DESTINO_ACTIVO = stringPreferencesKey("destino_activo")
+private val CLAVE_PARAMEDICO_RECORDADO = booleanPreferencesKey("paramedico_recordado")
 
 /**
  * Implementacion Android de [PreferenciasMapa] (declarada en el modulo
@@ -79,4 +80,8 @@ class DataStorePreferenciasMapa(private val context: Context) : PreferenciasMapa
             if (nombre == null) it.remove(CLAVE_DESTINO_ACTIVO) else it[CLAVE_DESTINO_ACTIVO] = nombre
         }
     }
+
+    override val paramedicoRecordado = flag(CLAVE_PARAMEDICO_RECORDADO, false)
+    override suspend fun guardarParamedicoRecordado(recordado: Boolean) =
+        guardar(CLAVE_PARAMEDICO_RECORDADO, recordado)
 }
