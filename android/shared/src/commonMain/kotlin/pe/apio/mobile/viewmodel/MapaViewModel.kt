@@ -231,7 +231,6 @@ class MapaViewModel(
             try {
                 val ruta = repositorio.obtenerRuta(origen, hospital)
                 _uiState.update { it.copy(estado = EstadoPantalla.Exito(ruta)).conRiesgoRecalculado() }
-                recordarDestino(hospital.nombre)
                 revisarRecomendacion()
             } catch (e: CancellationException) {
                 throw e
@@ -297,6 +296,9 @@ class MapaViewModel(
         if (trasladoRegistrado != exito.ruta.destino.nombre) {
             trasladoRegistrado = exito.ruta.destino.nombre
             registrarEnHistorial(exito.ruta)
+            // Solo un viaje empezado se retoma al reabrir la app; mirar la
+            // ruta de un hospital no prende el GPS la proxima vez.
+            recordarDestino(exito.ruta.destino.nombre)
         }
 
         // Llegada: a pocos metros del hospital o del final de la ruta (la

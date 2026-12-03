@@ -62,6 +62,9 @@ class MapaViewModelTest {
             runCurrent()
             antes.seleccionarHospital(HOSPITAL_PRUEBA)
             runCurrent()
+            // "Ir ahora": el viaje empieza con el primer punto GPS real
+            antes.actualizarUbicacionReal(LatLon(-16.30, -71.60))
+            runCurrent()
         } finally {
             antes.viewModelScope.cancel()
         }
@@ -74,6 +77,27 @@ class MapaViewModelTest {
             assertIs<EstadoPantalla.Exito>(estado)
             assertEquals(HOSPITAL_PRUEBA.nombre, estado.ruta.destino.nombre)
             assertTrue(despues.uiState.value.trasladoRetomado)
+        } finally {
+            despues.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun solo_mirar_la_ruta_no_deja_nada_que_retomar() = runTest {
+        val prefs = PreferenciasMapaEnMemoria()
+        val antes = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            antes.seleccionarHospital(HOSPITAL_PRUEBA)
+            runCurrent()
+        } finally {
+            antes.viewModelScope.cancel()
+        }
+
+        val despues = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            assertIs<EstadoPantalla.Vacio>(despues.uiState.value.estado)
         } finally {
             despues.viewModelScope.cancel()
         }
