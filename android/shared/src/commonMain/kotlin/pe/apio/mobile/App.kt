@@ -1,5 +1,9 @@
 package pe.apio.mobile
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import pe.apio.mobile.datos.ResultadoCuentaGoogle
+import pe.apio.mobile.datos.SelectorCuentaGoogle
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -124,6 +128,9 @@ fun App(
     // nulo en el @Preview (:shared no depende de Firebase, Android-only).
     crearMotorVoz: () -> VoiceReportEngine = { VoiceReportEngineNulo() },
     crearSesionStore: () -> SesionStore? = { null },
+    // Selector de cuentas de Google del telefono (Credential Manager, en
+    // androidApp). null = sin boton "Continuar con Google".
+    selectorCuentaGoogle: SelectorCuentaGoogle? = null,
     permisoMicrofono: Boolean = false,
     onPedirPermisoMicrofono: () -> Unit = {},
 ) {
@@ -273,6 +280,22 @@ fun App(
                     },
                 ) {
                     composable(Rutas.LOGIN) {
+                        val scopeLogin = rememberCoroutineScope()
+                        // Abre la hoja de cuentas y pasa el ID token al ViewModel
+                        // del rol; cancelar no muestra error.
+                        fun conGoogle(
+                            selector: SelectorCuentaGoogle,
+                            alElegir: (String) -> Unit,
+                            alFallar: (String) -> Unit,
+                        ) {
+                            scopeLogin.launch {
+                                when (val resultado = selector.elegir()) {
+                                    is ResultadoCuentaGoogle.Elegida -> alElegir(resultado.idToken)
+                                    is ResultadoCuentaGoogle.Fallo -> alFallar(resultado.mensaje)
+                                    ResultadoCuentaGoogle.Cancelado -> Unit
+                                }
+                            }
+                        }
                         PantallaLogin(
                             cargando = despachoState.cargando || centralState.cargando,
                             mensajeError = despachoState.mensaje ?: centralState.mensaje,
@@ -287,6 +310,18 @@ fun App(
                             onIngresarDespacho = { correo, clave ->
                                 despachoViewModel.cerrarSesion()
                                 centralViewModel.iniciarSesion(correo, clave)
+                            },
+                            onGoogleConductor = selectorCuentaGoogle?.let { selector ->
+                                {
+                                    centralViewModel.cerrarSesion()
+                                    conGoogle(selector, despachoViewModel::iniciarSesionGoogle, despachoViewModel::mostrarError)
+                                }
+                            },
+                            onGoogleDespacho = selectorCuentaGoogle?.let { selector ->
+                                {
+                                    despachoViewModel.cerrarSesion()
+                                    conGoogle(selector, centralViewModel::iniciarSesionGoogle, centralViewModel::mostrarError)
+                                }
                             },
                             modifier = conFondo,
                         )

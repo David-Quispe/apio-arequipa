@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pe.apio.mobile.ui.componentes.ApioButton
+import pe.apio.mobile.ui.componentes.ApioButtonSecundario
 import pe.apio.mobile.ui.theme.ApioColors
 import pe.apio.mobile.ui.theme.ApioLogo
 import pe.apio.mobile.ui.theme.ApioShapes
@@ -63,8 +66,12 @@ fun PantallaLogin(
     onIngresarConductor: (correo: String, clave: String) -> Unit,
     onIngresarDespacho: (correo: String, clave: String) -> Unit,
     modifier: Modifier = Modifier,
+    // null = sin login con Google (falta GOOGLE_WEB_CLIENT_ID o es un preview)
+    onGoogleConductor: (() -> Unit)? = null,
+    onGoogleDespacho: (() -> Unit)? = null,
 ) {
     var rol by rememberSaveable { mutableStateOf(RolLogin.PARAMEDICO) }
+    var verAyudaClave by rememberSaveable { mutableStateOf(false) }
     var correo by rememberSaveable { mutableStateOf("") }
     var clave by rememberSaveable { mutableStateOf("") }
 
@@ -123,6 +130,7 @@ fun PantallaLogin(
                             null
                         },
                     )
+                    BotonGoogle(onGoogleConductor, cargando)
                 } else {
                     CamposCredenciales(correo, { correo = it }, clave, { clave = it })
                     Spacer(Modifier.height(16.dp))
@@ -132,6 +140,7 @@ fun PantallaLogin(
                         habilitado = !cargando && correo.isNotBlank() && clave.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    BotonGoogle(onGoogleDespacho, cargando)
                 }
             }
 
@@ -141,11 +150,13 @@ fun PantallaLogin(
             }
 
             Spacer(Modifier.weight(1f))
-            Text(
-                "¿Olvidaste tu contraseña?",
-                style = MaterialTheme.typography.labelLarge,
-                color = ApioColors.mint,
-            )
+            TextButton(onClick = { verAyudaClave = true }) {
+                Text(
+                    "¿Olvidaste tu contraseña?",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ApioColors.mint,
+                )
+            }
             Spacer(Modifier.height(16.dp))
             Text(
                 "Acceso exclusivo para personal autorizado",
@@ -155,6 +166,7 @@ fun PantallaLogin(
             )
         }
     }
+    if (verAyudaClave) DialogoAyudaClave(onCerrar = { verAyudaClave = false })
 }
 
 @Composable
@@ -237,4 +249,39 @@ private fun CamposCredenciales(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/** "Continuar con Google": abre el selector de cuentas del telefono. No se
+ * muestra si [onClick] es null (login con Google no configurado). */
+@Composable
+private fun BotonGoogle(onClick: (() -> Unit)?, cargando: Boolean) {
+    if (onClick == null) return
+    Spacer(Modifier.height(12.dp))
+    ApioButtonSecundario(
+        "Continuar con Google",
+        onClick = onClick,
+        habilitado = !cargando,
+        modifier = Modifier.fillMaxWidth(),
+        icono = {
+            Text("G", fontWeight = FontWeight.Bold, color = ApioColors.mint)
+            Spacer(Modifier.size(10.dp))
+        },
+    )
+}
+
+/** APIO no manda correos de recuperacion: la clave la restablece la central. */
+@Composable
+private fun DialogoAyudaClave(onCerrar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        confirmButton = { TextButton(onClick = onCerrar) { Text("Entendido") } },
+        title = { Text("¿Olvidaste tu contraseña?") },
+        text = {
+            Text(
+                "Pide a la central que restablezca tu clave, o entra con " +
+                    "\"Continuar con Google\" si tu correo de Google es el mismo " +
+                    "que tienes registrado en APIO.",
+            )
+        },
+    )
 }
