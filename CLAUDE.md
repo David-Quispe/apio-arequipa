@@ -80,3 +80,14 @@ oraciones.
 - Los entregables del curso deben llevar cambios propios que se vean hechos por él; no copiar codelabs tal cual.
 - Backend, GraphHopper y PWA no se tocan para esta entrega. Probar la app con el backend corriendo
   (`start.ps1` levanta todo el stack, `stop.ps1` lo detiene).
+
+## Integracion con apio-microservicios (modo conductor)
+
+La pestana "Despacho" de la app habla con el api-gateway del proyecto
+`apio-microservicios` (curso de Desarrollo de Aplicaciones Web), NO con el FastAPI de APIO:
+login en `POST /auth/login` (JWT), `GET /api/flota/ambulancias/mia`, `GET /api/emergencias`,
+`PATCH /api/flota/ambulancias/{id}/ubicacion` (con el GPS real) y
+`PATCH /api/emergencias/{id}/estado` (EN_RUTA, ATENDIDA). Codigo: `shared/.../modelo/Despacho.kt`,
+`red/DespachoApi.kt`, `viewmodel/DespachoViewModel.kt`, `ui/pantallas/PantallaDespacho.kt` y, en
+androidApp, `red/RetrofitDespachoApi.kt`. `GATEWAY_URL` esta en MainActivity (emulador: 10.0.2.2:8080).
+Usuario demo: conductor@apio.pe / conductor123 (ambulancia AQP-101).
