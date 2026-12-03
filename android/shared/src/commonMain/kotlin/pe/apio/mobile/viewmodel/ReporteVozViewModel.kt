@@ -24,6 +24,7 @@ data class ReporteVozUiState(
     val permisoMicrofono: Boolean = false,
     val envioPendiente: Boolean = false,
     val envioFallo: Boolean = false,
+    val envioOk: Boolean = false,
 )
 
 /**
@@ -102,6 +103,29 @@ class ReporteVozViewModel(
         motor.editarCampo(campo, valor)
     }
 
+    /** Boton "Enviar" de la pantalla: manda lo que haya llenado (a mano o por
+     * voz) sin esperar a que la IA llame a finalizar_reporte. Antes ese boton
+     * solo cerraba la pantalla y el paramedico creia que se habia enviado. */
+    fun enviar() {
+        if (_uiState.value.envioPendiente) return
+        yaEnviado = true
+        intentarEnviar(_uiState.value.reporte)
+    }
+
+    /** Boton "Pausar": corta la conversacion pero deja la pantalla abierta y
+     * el borrador intacto; "Micrófono" la retoma desde lo ya llenado. */
+    fun pausar() {
+        sesionJob?.cancel()
+        viewModelScope.launch {
+            try {
+                motor.detener()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     /** Cierre limpio: sale de la pantalla o el usuario cancela a mano. */
     fun salir() {
         sesionJob?.cancel()
@@ -127,10 +151,10 @@ class ReporteVozViewModel(
 
     private fun intentarEnviar(reporte: ReportePrehospitalario) {
         viewModelScope.launch {
-            _uiState.update { it.copy(envioPendiente = true) }
+            _uiState.update { it.copy(envioPendiente = true, envioOk = false) }
             try {
                 repositorio.enviarReporte(reporte)
-                _uiState.update { it.copy(envioPendiente = false, envioFallo = false) }
+                _uiState.update { it.copy(envioPendiente = false, envioFallo = false, envioOk = true) }
                 repositorio.borrarBorradorReporte()
             } catch (e: CancellationException) {
                 throw e

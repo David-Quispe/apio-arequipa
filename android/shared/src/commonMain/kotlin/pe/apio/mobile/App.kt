@@ -490,6 +490,8 @@ fun App(
                     onPedirPermisoMicrofono = onPedirPermisoMicrofono,
                     onIniciar = reporteVozViewModel::iniciarSesion,
                     onEditarCampo = reporteVozViewModel::editarCampo,
+                    onEnviar = reporteVozViewModel::enviar,
+                    onPausar = reporteVozViewModel::pausar,
                     onCerrar = {
                         reporteVozViewModel.salir()
                         mostrarReporteVoz = false
