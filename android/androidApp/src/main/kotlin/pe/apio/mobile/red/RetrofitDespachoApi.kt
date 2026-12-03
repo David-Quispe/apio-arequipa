@@ -11,6 +11,7 @@ import pe.apio.mobile.modelo.EmergenciaDto
 import pe.apio.mobile.modelo.ErrorDespacho
 import pe.apio.mobile.modelo.EstadoRequest
 import pe.apio.mobile.modelo.LoginDespachoRequest
+import pe.apio.mobile.modelo.LoginGoogleRequest
 import pe.apio.mobile.modelo.SesionDespacho
 import pe.apio.mobile.modelo.UbicacionRequest
 import retrofit2.HttpException
@@ -41,6 +42,9 @@ class RetrofitDespachoApi(baseUrl: String) : DespachoApi {
 
     override suspend fun login(email: String, password: String): SesionDespacho =
         llamar("No se pudo iniciar sesion") { servicio.login(LoginDespachoRequest(email, password)) }
+
+    override suspend fun loginGoogle(idToken: String): SesionDespacho =
+        llamar("No se pudo iniciar sesion con Google") { servicio.loginGoogle(LoginGoogleRequest(idToken)) }
 
     override suspend fun miAmbulancia(token: String): AmbulanciaDto =
         llamar("No tienes una ambulancia asignada") { servicio.miAmbulancia(bearer(token)) }
