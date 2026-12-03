@@ -108,7 +108,7 @@ fun PantallaLogin(
             Column(Modifier.fillMaxWidth().animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (rol == RolLogin.PARAMEDICO) {
                     Text(
-                        "Como paramédico entrás directo al mapa: no hace falta cuenta, el reporte " +
+                        "Como paramédico entras directo al mapa: no hace falta cuenta, el reporte " +
                             "y la ruta se guardan en este celular.",
                         style = MaterialTheme.typography.bodySmall,
                         color = ApioColors.muted,
@@ -144,18 +144,22 @@ fun PantallaLogin(
                 }
             }
 
-            if (mensajeError != null) {
+            // El error viene del conductor/central: en Paramedico no aplica.
+            if (mensajeError != null && rol != RolLogin.PARAMEDICO) {
                 Spacer(Modifier.height(12.dp))
                 Text(mensajeError, style = MaterialTheme.typography.bodySmall, color = ApioColors.danger, textAlign = TextAlign.Center)
             }
 
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { verAyudaClave = true }) {
-                Text(
-                    "¿Olvidaste tu contraseña?",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ApioColors.mint,
-                )
+            // El paramedico no tiene contrasena: el enlace solo va en Conductor/Despacho.
+            if (rol != RolLogin.PARAMEDICO) {
+                TextButton(onClick = { verAyudaClave = true }) {
+                    Text(
+                        "¿Olvidaste tu contraseña?",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ApioColors.mint,
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
             Text(

@@ -185,7 +185,7 @@ class DespachoViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DespachoApiException) {
-                if (e.codigo == 401) cerrarSesion("Tu sesion expiro, inicia sesion otra vez")
+                if (e.codigo == 401) cerrarSesion("Tu sesión expiró, inicia sesión otra vez")
                 else _uiState.update { it.copy(cargando = false, mensaje = e.message) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(cargando = false, mensaje = "No se pudo actualizar la emergencia") }
@@ -233,7 +233,7 @@ class DespachoViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DespachoApiException) {
-                if (e.codigo == 401) cerrarSesion("Tu sesion expiro, inicia sesion otra vez")
+                if (e.codigo == 401) cerrarSesion("Tu sesión expiró, inicia sesión otra vez")
             } catch (_: Exception) {
                 // sin red: se reintenta con la proxima posicion
             }
@@ -326,7 +326,7 @@ class DespachoViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: DespachoApiException) {
-            if (e.codigo == 401) cerrarSesion("Tu sesion expiro, inicia sesion otra vez")
+            if (e.codigo == 401) cerrarSesion("Tu sesión expiró, inicia sesión otra vez")
         } catch (_: Exception) {
             // sin red: queda lo ultimo que se sabia y el sondeo reintenta
         }
