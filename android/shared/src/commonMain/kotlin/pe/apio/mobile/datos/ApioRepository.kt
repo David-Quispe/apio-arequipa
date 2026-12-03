@@ -1,5 +1,6 @@
 package pe.apio.mobile.datos
 
+import kotlinx.coroutines.CancellationException
 import pe.apio.mobile.ia.EvaluacionRiesgo
 import pe.apio.mobile.modelo.AvenidaNivel
 import pe.apio.mobile.modelo.AvenidaTrafico
@@ -51,14 +52,31 @@ class ApioRepository(
                 // GeoJSON viene como [lon, lat]; LatLon guarda (lat, lon).
                 puntos = respuesta.geometry.coordinates.map { LatLon(it[1], it[0]) },
             )
-            cache?.guardarUltimaRuta(ruta)
+            // best-effort: si Room falla, la ruta recien calculada se muestra
+            // igual (antes caia al catch de abajo y se perdia).
+            try {
+                cache?.guardarUltimaRuta(ruta)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
             return ruta
         } catch (e: ApioApiException) {
             // error propio del backend (ej. fuera del area piloto): una
             // ruta vieja en cache no arregla eso, hay que mostrar el error.
             throw e
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            val cacheada = cache?.obtenerUltimaRutaCache(destino.nombre)
+            // Si tampoco se puede leer el cache, se informa el error de red
+            // original, no el de Room.
+            val cacheada = try {
+                cache?.obtenerUltimaRutaCache(destino.nombre)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                null
+            }
             if (cacheada != null) return cacheada
             throw e
         }
