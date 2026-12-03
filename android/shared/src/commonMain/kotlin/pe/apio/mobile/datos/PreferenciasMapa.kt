@@ -52,6 +52,17 @@ interface PreferenciasMapa {
     /** Ahorro de datos: persistido, sin efecto real todavia (ver informe final). */
     val ahorroDatos: Flow<Boolean>
     suspend fun guardarAhorroDatos(activo: Boolean)
+
+    /** Hospital de la ruta activa (null = sin ruta). Permite retomar el
+     * traslado si Android cierra la app a mitad de camino; la ruta en si se
+     * lee del cache de Room (ver ApioRepository.obtenerRutaGuardada). */
+    val destinoActivo: Flow<String?>
+    suspend fun guardarDestinoActivo(nombre: String?)
+
+    /** El paramedico ya entro alguna vez: la app abre directo en el mapa sin
+     * pasar por el login (se olvida con "Cambiar de rol" en Perfil). */
+    val paramedicoRecordado: Flow<Boolean>
+    suspend fun guardarParamedicoRecordado(recordado: Boolean)
 }
 
 /** Implementacion en memoria para tests y @Preview: no persiste entre
@@ -98,4 +109,12 @@ class PreferenciasMapaEnMemoria : PreferenciasMapa {
     private val estadoAhorroDatos = flag(false)
     override val ahorroDatos: Flow<Boolean> = estadoAhorroDatos.asStateFlow()
     override suspend fun guardarAhorroDatos(activo: Boolean) { estadoAhorroDatos.value = activo }
+
+    private val estadoDestinoActivo = MutableStateFlow<String?>(null)
+    override val destinoActivo: Flow<String?> = estadoDestinoActivo.asStateFlow()
+    override suspend fun guardarDestinoActivo(nombre: String?) { estadoDestinoActivo.value = nombre }
+
+    private val estadoParamedicoRecordado = flag(false)
+    override val paramedicoRecordado: Flow<Boolean> = estadoParamedicoRecordado.asStateFlow()
+    override suspend fun guardarParamedicoRecordado(recordado: Boolean) { estadoParamedicoRecordado.value = recordado }
 }

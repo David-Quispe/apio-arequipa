@@ -49,6 +49,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pe.apio.mobile.ia.NivelRiesgo
 import pe.apio.mobile.mapa.MapaApio
+import pe.apio.mobile.mapa.ProximaManiobra
+import pe.apio.mobile.mapa.TipoManiobra
+import pe.apio.mobile.mapa.calcularManiobras
+import pe.apio.mobile.mapa.proximaManiobra
+import pe.apio.mobile.mapa.textoDistanciaManiobra
+import pe.apio.mobile.mapa.textoManiobra
+import pe.apio.mobile.ui.componentes.BannerManiobra
 import pe.apio.mobile.modelo.Hospital
 import pe.apio.mobile.modelo.LatLon
 import pe.apio.mobile.plataforma.MantenerPantallaEncendida
@@ -57,6 +64,10 @@ import pe.apio.mobile.ui.EstadoPantalla
 import pe.apio.mobile.ui.HojaRuta
 import pe.apio.mobile.ui.IconosApio
 import pe.apio.mobile.viewmodel.MapaUiState
+
+// Avisos de voz de cada giro: uno con anticipacion y otro en la esquina.
+private const val DISTANCIA_PREAVISO_GIRO_M = 320.0
+private const val DISTANCIA_AVISO_GIRO_M = 60.0
 
 // Cuanto dura en pantalla un aviso del modo conduccion antes de cerrarse solo.
 private const val DURACION_ALERTA_MS = 5_000L
@@ -125,6 +136,31 @@ fun PantallaMapa(
         if (modoNavegacion && ruta != null) {
             val minutos = kotlin.math.round(ruta.tiempoSConTrafico / 60).toInt().coerceAtLeast(1)
             locutor.decir("Ruta iniciada hacia ${ruta.destino.nombre}. Llegada estimada en $minutos minutos.")
+        }
+    }
+
+    // Indicaciones de giro: se calculan una vez por ruta (la forma de la linea)
+    // y la proxima se vuelve a medir con cada posicion del GPS.
+    val maniobras = remember(ruta?.puntos) { ruta?.let { calcularManiobras(it.puntos) } ?: emptyList() }
+    val proxima = if (modoNavegacion && ruta != null) {
+        remember(maniobras, uiState.origen) { proximaManiobra(ruta.puntos, maniobras, uiState.origen) }
+    } else {
+        null
+    }
+    // Cada giro se anuncia dos veces: con anticipacion (~300 m) y al llegar a
+    // la esquina. Se recuerda que ya se dijo para no repetirlo a cada segundo.
+    val avisosDichos = remember(ruta?.destino?.nombre) { mutableSetOf<String>() }
+    LaunchedEffect(proxima) {
+        val p = proxima ?: return@LaunchedEffect
+        if (p.tipo == TipoManiobra.LLEGADA) return@LaunchedEffect
+        // ~10 m de precision: un recalculo de la ruta no cuenta como giro nuevo
+        val clave = "${kotlin.math.round(p.punto.lat * 10_000)},${kotlin.math.round(p.punto.lon * 10_000)}"
+        val texto = textoManiobra(p.tipo)
+        when {
+            p.distanciaM <= DISTANCIA_AVISO_GIRO_M && avisosDichos.add("$clave|ya") ->
+                locutor.decir(texto)
+            p.distanciaM in DISTANCIA_AVISO_GIRO_M..DISTANCIA_PREAVISO_GIRO_M && avisosDichos.add("$clave|antes") ->
+                locutor.decir("En ${textoDistanciaManiobra(p.distanciaM).replace(" m", " metros")}, ${texto.lowercase()}")
         }
     }
 
@@ -211,6 +247,26 @@ fun PantallaMapa(
                 }
             },
         )
+
+        // Proximo giro, arriba (las alertas de abajo se dibujan encima de el)
+        AnimatedVisibility(
+            visible = proxima != null && llegadaA == null,
+            modifier = Modifier.align(Alignment.TopCenter),
+            enter = slideInVertically { alto -> -alto } + fadeIn(),
+            exit = slideOutVertically { alto -> -alto } + fadeOut(),
+        ) {
+            val ultima = remember { arrayOfNulls<ProximaManiobra>(1) }
+            if (proxima != null) ultima[0] = proxima
+            ultima[0]?.let { maniobra ->
+                BannerManiobra(
+                    maniobra,
+                    Modifier
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .fillMaxWidth(),
+                )
+            }
+        }
 
         // Aviso de arriba (llegada, o cambios de riesgo mientras se maneja):
         // baja desde el borde y se va por donde vino, sin tapar la ruta.

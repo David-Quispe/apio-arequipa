@@ -5,6 +5,7 @@ import pe.apio.mobile.modelo.CrearEmergenciaRequest
 import pe.apio.mobile.modelo.EmergenciaDto
 import pe.apio.mobile.modelo.EstadoRequest
 import pe.apio.mobile.modelo.LoginDespachoRequest
+import pe.apio.mobile.modelo.LoginGoogleRequest
 import pe.apio.mobile.modelo.SesionDespacho
 import pe.apio.mobile.modelo.UbicacionRequest
 import retrofit2.http.Body
@@ -23,6 +24,9 @@ interface DespachoRetrofitService {
 
     @POST("auth/login")
     suspend fun login(@Body datos: LoginDespachoRequest): SesionDespacho
+
+    @POST("auth/google")
+    suspend fun loginGoogle(@Body datos: LoginGoogleRequest): SesionDespacho
 
     @GET("api/flota/ambulancias/mia")
     suspend fun miAmbulancia(@Header("Authorization") autorizacion: String): AmbulanciaDto

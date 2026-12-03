@@ -62,6 +62,8 @@ fun PantallaReporteVoz(
     onEditarCampo: (CampoReporte, String) -> Unit,
     onCerrar: () -> Unit,
     modifier: Modifier = Modifier,
+    onEnviar: () -> Unit = {},
+    onPausar: () -> Unit = {},
 ) {
     val completados = CampoReporte.entries.count { uiState.reporte.valor(it).isNotBlank() }
     Column(modifier.fillMaxSize().background(ApioColors.forest)) {
@@ -106,7 +108,7 @@ fun PantallaReporteVoz(
                 onIniciar = { onIniciar(contexto) },
             )
 
-            if (uiState.envioPendiente || uiState.envioFallo || uiState.estadoSesion is EstadoSesionVoz.Finalizada) {
+            if (uiState.envioPendiente || uiState.envioFallo || uiState.envioOk) {
                 Spacer(Modifier.height(8.dp))
                 AvisoEnvio(uiState.envioPendiente, uiState.envioFallo)
             }
@@ -142,21 +144,26 @@ fun PantallaReporteVoz(
             Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
         ) {
+            val enSesion = uiState.estadoSesion == EstadoSesionVoz.Escuchando ||
+                uiState.estadoSesion == EstadoSesionVoz.Conectando
             ApioButtonSecundario(
-                if (uiState.estadoSesion == EstadoSesionVoz.Escuchando) "Pausar" else "Micrófono",
-                onClick = { onIniciar(contexto) },
+                if (enSesion) "Pausar" else "Micrófono",
+                onClick = { if (enSesion) onPausar() else onIniciar(contexto) },
                 modifier = Modifier.weight(1f),
                 icono = { Icon(IconosApio.Microfono, contentDescription = null, modifier = Modifier.size(18.dp)) },
             )
             ApioButton(
-                "Enviar al hospital",
-                onClick = onCerrar,
+                // "Enviar al hospital" no entraba en una linea a media pantalla.
+                if (uiState.envioPendiente) "Enviando…" else "Enviar",
+                onClick = onEnviar,
                 modifier = Modifier.weight(1f),
-                habilitado = completados > 0,
+                habilitado = completados > 0 && !uiState.envioPendiente,
             )
         }
         Text(
-            "El hospital recibe el reporte en tiempo real",
+            // Antes decia "El hospital recibe el reporte en tiempo real", que no
+            // es cierto: se envia al tocar "Enviar" o cuando la IA lo finaliza.
+            "Se guarda en este celular mientras lo llenas",
             style = MaterialTheme.typography.labelSmall,
             color = ApioColors.muted,
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
@@ -228,7 +235,7 @@ private fun EstadoSesionBarra(
 private fun AvisoEnvio(pendiente: Boolean, fallo: Boolean) {
     val texto = when {
         pendiente -> "Enviando reporte al hospital…"
-        fallo -> "Sin conexión con el backend todavía: el reporte quedó guardado en el celular y se reintentará después."
+        fallo -> "No se pudo enviar. El reporte quedó guardado en el celular; vuelve a tocar \"Enviar\" cuando tengas señal."
         else -> "Reporte enviado al hospital."
     }
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {

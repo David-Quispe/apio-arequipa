@@ -1,5 +1,9 @@
 package pe.apio.mobile
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import pe.apio.mobile.datos.ResultadoCuentaGoogle
+import pe.apio.mobile.datos.SelectorCuentaGoogle
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -124,6 +128,9 @@ fun App(
     // nulo en el @Preview (:shared no depende de Firebase, Android-only).
     crearMotorVoz: () -> VoiceReportEngine = { VoiceReportEngineNulo() },
     crearSesionStore: () -> SesionStore? = { null },
+    // Selector de cuentas de Google del telefono (Credential Manager, en
+    // androidApp). null = sin boton "Continuar con Google".
+    selectorCuentaGoogle: SelectorCuentaGoogle? = null,
     permisoMicrofono: Boolean = false,
     onPedirPermisoMicrofono: () -> Unit = {},
 ) {
@@ -211,6 +218,27 @@ fun App(
         }
     }
 
+    // Traslado a medias (Android cerro la app durante el viaje): se vuelve
+    // directo al mapa con la ruta y el GPS real, sin pasar por el login.
+    LaunchedEffect(uiState.trasladoRetomado, rutaActual) {
+        if (!uiState.trasladoRetomado || rutaActual == null) return@LaunchedEffect
+        if (rutaActual == Rutas.LOGIN) {
+            navController.navigate(Rutas.MAPA) { popUpTo(Rutas.LOGIN) { inclusive = true } }
+        }
+        if (!ubicacionActiva) onToggleUbicacion()
+        viewModel.confirmarTrasladoRetomado()
+    }
+
+    // El paramedico no tiene cuenta: si ya entro antes, la app abre directo
+    // en el mapa (sale de ahi con "Cambiar de rol" en Perfil).
+    LaunchedEffect(uiState.paramedicoRecordado, rutaActual) {
+        if (uiState.paramedicoRecordado && rutaActual == Rutas.LOGIN &&
+            despachoState.sesion == null && centralState.sesion == null
+        ) {
+            navController.navigate(Rutas.MAPA) { popUpTo(Rutas.LOGIN) { inclusive = true } }
+        }
+    }
+
     // Al iniciar sesion desde el login se pasa a la pantalla del rol; si la
     // sesion se cierra (token vencido, etc.) estando ahi, se vuelve al login.
     LaunchedEffect(despachoState.sesion, centralState.sesion, rutaActual) {
@@ -273,10 +301,27 @@ fun App(
                     },
                 ) {
                     composable(Rutas.LOGIN) {
+                        val scopeLogin = rememberCoroutineScope()
+                        // Abre la hoja de cuentas y pasa el ID token al ViewModel
+                        // del rol; cancelar no muestra error.
+                        fun conGoogle(
+                            selector: SelectorCuentaGoogle,
+                            alElegir: (String) -> Unit,
+                            alFallar: (String) -> Unit,
+                        ) {
+                            scopeLogin.launch {
+                                when (val resultado = selector.elegir()) {
+                                    is ResultadoCuentaGoogle.Elegida -> alElegir(resultado.idToken)
+                                    is ResultadoCuentaGoogle.Fallo -> alFallar(resultado.mensaje)
+                                    ResultadoCuentaGoogle.Cancelado -> Unit
+                                }
+                            }
+                        }
                         PantallaLogin(
                             cargando = despachoState.cargando || centralState.cargando,
                             mensajeError = despachoState.mensaje ?: centralState.mensaje,
                             onIngresarParamedico = {
+                                viewModel.recordarParamedico(true)
                                 navController.navigate(Rutas.MAPA) { popUpTo(Rutas.LOGIN) { inclusive = true } }
                             },
                             // cada intento limpia el error que haya dejado el otro rol
@@ -287,6 +332,18 @@ fun App(
                             onIngresarDespacho = { correo, clave ->
                                 despachoViewModel.cerrarSesion()
                                 centralViewModel.iniciarSesion(correo, clave)
+                            },
+                            onGoogleConductor = selectorCuentaGoogle?.let { selector ->
+                                {
+                                    centralViewModel.cerrarSesion()
+                                    conGoogle(selector, despachoViewModel::iniciarSesionGoogle, despachoViewModel::mostrarError)
+                                }
+                            },
+                            onGoogleDespacho = selectorCuentaGoogle?.let { selector ->
+                                {
+                                    despachoViewModel.cerrarSesion()
+                                    conGoogle(selector, centralViewModel::iniciarSesionGoogle, centralViewModel::mostrarError)
+                                }
                             },
                             modifier = conFondo,
                         )
@@ -342,6 +399,10 @@ fun App(
                             onAbrirConfiguracion = { navController.navigate(Rutas.CONFIGURACION) },
                             onCerrarSesion = {
                                 despachoViewModel.cerrarSesion()
+                                navController.navigate(Rutas.LOGIN) { popUpTo(0) }
+                            },
+                            onCambiarRol = {
+                                viewModel.recordarParamedico(false)
                                 navController.navigate(Rutas.LOGIN) { popUpTo(0) }
                             },
                             modifier = conFondo,
@@ -455,6 +516,8 @@ fun App(
                     onPedirPermisoMicrofono = onPedirPermisoMicrofono,
                     onIniciar = reporteVozViewModel::iniciarSesion,
                     onEditarCampo = reporteVozViewModel::editarCampo,
+                    onEnviar = reporteVozViewModel::enviar,
+                    onPausar = reporteVozViewModel::pausar,
                     onCerrar = {
                         reporteVozViewModel.salir()
                         mostrarReporteVoz = false

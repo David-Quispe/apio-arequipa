@@ -24,6 +24,7 @@ data class ReporteVozUiState(
     val permisoMicrofono: Boolean = false,
     val envioPendiente: Boolean = false,
     val envioFallo: Boolean = false,
+    val envioOk: Boolean = false,
 )
 
 /**
@@ -44,6 +45,19 @@ class ReporteVozViewModel(
     private var sesionJob: Job? = null
     private var yaEnviado = false
 
+    /** Carga del borrador de Room. Va antes de observar [VoiceReportEngine.reporte]:
+     * si no, la primera emision del motor (reporte vacio) se guardaba encima del
+     * borrador antes de leerlo. [iniciarSesion] tambien la espera, para que el
+     * motor arranque con el borrador y no con un reporte vacio. */
+    private val restauracion: Job = viewModelScope.launch {
+        try {
+            repositorio.obtenerBorradorReporte()?.let { borrador -> motor.restaurar(borrador) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
     init {
         viewModelScope.launch {
             motor.estadoSesion.collect { estado -> _uiState.update { it.copy(estadoSesion = estado) } }
@@ -52,6 +66,7 @@ class ReporteVozViewModel(
             motor.transcripcion.collect { lista -> _uiState.update { it.copy(transcripcion = lista) } }
         }
         viewModelScope.launch {
+            restauracion.join()
             motor.reporte.collect { reporte ->
                 _uiState.update { it.copy(reporte = reporte) }
                 guardarBorrador(reporte)
@@ -59,17 +74,6 @@ class ReporteVozViewModel(
                     yaEnviado = true
                     intentarEnviar(reporte)
                 }
-            }
-        }
-        // Retoma el borrador local (ej. la app se cerro a medio reporte).
-        viewModelScope.launch {
-            try {
-                repositorio.obtenerBorradorReporte()?.let { borrador ->
-                    _uiState.update { it.copy(reporte = borrador) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
             }
         }
     }
@@ -85,6 +89,7 @@ class ReporteVozViewModel(
         _uiState.update { it.copy(envioFallo = false) }
         sesionJob = viewModelScope.launch {
             try {
+                restauracion.join()
                 motor.iniciar(contexto)
             } catch (e: CancellationException) {
                 throw e
@@ -96,6 +101,29 @@ class ReporteVozViewModel(
      * la unica fuente de verdad del reporte, para que no se pise con la IA). */
     fun editarCampo(campo: CampoReporte, valor: String) {
         motor.editarCampo(campo, valor)
+    }
+
+    /** Boton "Enviar" de la pantalla: manda lo que haya llenado (a mano o por
+     * voz) sin esperar a que la IA llame a finalizar_reporte. Antes ese boton
+     * solo cerraba la pantalla y el paramedico creia que se habia enviado. */
+    fun enviar() {
+        if (_uiState.value.envioPendiente) return
+        yaEnviado = true
+        intentarEnviar(_uiState.value.reporte)
+    }
+
+    /** Boton "Pausar": corta la conversacion pero deja la pantalla abierta y
+     * el borrador intacto; "Micrófono" la retoma desde lo ya llenado. */
+    fun pausar() {
+        sesionJob?.cancel()
+        viewModelScope.launch {
+            try {
+                motor.detener()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 
     /** Cierre limpio: sale de la pantalla o el usuario cancela a mano. */
@@ -123,10 +151,10 @@ class ReporteVozViewModel(
 
     private fun intentarEnviar(reporte: ReportePrehospitalario) {
         viewModelScope.launch {
-            _uiState.update { it.copy(envioPendiente = true) }
+            _uiState.update { it.copy(envioPendiente = true, envioOk = false) }
             try {
                 repositorio.enviarReporte(reporte)
-                _uiState.update { it.copy(envioPendiente = false, envioFallo = false) }
+                _uiState.update { it.copy(envioPendiente = false, envioFallo = false, envioOk = true) }
                 repositorio.borrarBorradorReporte()
             } catch (e: CancellationException) {
                 throw e

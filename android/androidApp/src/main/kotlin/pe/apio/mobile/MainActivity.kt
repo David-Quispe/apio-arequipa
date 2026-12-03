@@ -28,6 +28,8 @@ import com.google.firebase.initialize
 import pe.apio.mobile.datos.ApioRepository
 import pe.apio.mobile.datos.DataStorePreferenciasMapa
 import pe.apio.mobile.datos.RoomRutaCacheStore
+import pe.apio.mobile.datos.SelectorCuentaGoogle
+import pe.apio.mobile.datos.SelectorCuentaGoogleAndroid
 import pe.apio.mobile.datos.room.ApioDatabase
 import pe.apio.mobile.mapa.ConfigMapa
 import pe.apio.mobile.red.RetrofitApioApi
@@ -78,6 +80,13 @@ class MainActivity : ComponentActivity() {
     private var abrirHospitalesWidget by mutableStateOf(false)
     private var tokenPeticionWidget by mutableStateOf(0L)
 
+    // "Continuar con Google" del login: solo si local.properties trae
+    // GOOGLE_WEB_CLIENT_ID (sin el, el boton no aparece).
+    private val selectorCuentaGoogle: SelectorCuentaGoogle? by lazy {
+        BuildConfig.GOOGLE_WEB_CLIENT_ID.takeIf { it.isNotBlank() }
+            ?.let { SelectorCuentaGoogleAndroid(this, it) }
+    }
+
     private val conexionServicio = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val local = binder as SeguimientoUbicacionServicio.EnlaceLocal
@@ -127,6 +136,7 @@ class MainActivity : ComponentActivity() {
                 crearDespachoApi = { RetrofitDespachoApi(GATEWAY_URL) },
                 crearMotorVoz = { GeminiLiveEngine() },
                 crearSesionStore = { SesionEnArchivo(applicationContext) },
+                selectorCuentaGoogle = selectorCuentaGoogle,
                 permisoMicrofono = permisoMicrofono,
                 onPedirPermisoMicrofono = { pedirPermisoMicrofono.launch(Manifest.permission.RECORD_AUDIO) },
                 ubicacionReal = servicioUbicacion?.posicion,

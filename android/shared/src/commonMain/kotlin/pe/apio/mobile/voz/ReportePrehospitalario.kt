@@ -13,13 +13,13 @@ enum class CampoReporte(val clave: String, val etiqueta: String) {
     SEXO("sexo", "Sexo"),
     MOTIVO_EMERGENCIA("motivo_emergencia", "Motivo de la emergencia"),
     NIVEL_CONSCIENCIA("nivel_consciencia", "Nivel de consciencia (AVPU)"),
-    FRECUENCIA_CARDIACA("frecuencia_cardiaca", "Frecuencia cardiaca"),
-    PRESION_ARTERIAL("presion_arterial", "Presion arterial"),
+    FRECUENCIA_CARDIACA("frecuencia_cardiaca", "Frecuencia cardíaca"),
+    PRESION_ARTERIAL("presion_arterial", "Presión arterial"),
     SPO2("spo2", "SpO2"),
     FRECUENCIA_RESPIRATORIA("frecuencia_respiratoria", "Frecuencia respiratoria"),
     TEMPERATURA("temperatura", "Temperatura"),
     ALERGIAS("alergias", "Alergias"),
-    MEDICACION_ACTUAL("medicacion_actual", "Medicacion actual"),
+    MEDICACION_ACTUAL("medicacion_actual", "Medicación actual"),
     ANTECEDENTES("antecedentes", "Antecedentes"),
     INTERVENCIONES_REALIZADAS("intervenciones_realizadas", "Intervenciones realizadas"),
     HORA_INICIO("hora_inicio", "Hora de inicio"),
@@ -46,6 +46,11 @@ data class ReportePrehospitalario(
     val finalizado: Boolean = false,
 ) {
     fun valor(campo: CampoReporte): String = valores[campo] ?: ""
+
+    /** Campos sin valor y que tampoco se marcaron como pendientes (la IA aun
+     * tiene que preguntarlos). */
+    fun faltantes(): List<CampoReporte> =
+        CampoReporte.entries.filter { valor(it).isBlank() && it !in camposPendientes }
 
     fun conValor(campo: CampoReporte, valor: String): ReportePrehospitalario =
         copy(valores = valores + (campo to valor), camposPendientes = camposPendientes - campo)

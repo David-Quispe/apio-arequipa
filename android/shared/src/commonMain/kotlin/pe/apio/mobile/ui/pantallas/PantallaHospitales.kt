@@ -115,7 +115,8 @@ fun PantallaHospitales(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FiltroTipo("Con emergencia", seleccionado = soloEmergencia) { soloEmergencia = !soloEmergencia }
-                FiltroTipo("Todos", seleccionado = filtroTipo == null) { filtroTipo = null }
+                // "Todos" a secas parecia contradecir a "Con emergencia" marcado al lado.
+                FiltroTipo("Cualquier tipo", seleccionado = filtroTipo == null) { filtroTipo = null }
                 tipos.forEach { tipo ->
                     FiltroTipo(tipo, seleccionado = filtroTipo == tipo) {
                         filtroTipo = if (filtroTipo == tipo) null else tipo

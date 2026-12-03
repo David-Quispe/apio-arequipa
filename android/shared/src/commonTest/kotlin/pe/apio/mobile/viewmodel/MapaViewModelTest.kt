@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import pe.apio.mobile.datos.ApioRepository
 import pe.apio.mobile.datos.CacheFalso
+import pe.apio.mobile.datos.PreferenciasMapaEnMemoria
 import pe.apio.mobile.modelo.LatLon
 import pe.apio.mobile.ui.EstadoPantalla
 import kotlin.test.AfterTest
@@ -39,7 +40,7 @@ class MapaViewModelTest {
         MapaViewModel(ApioRepository(api, cacheStore))
 
     @Test
-    fun ruta_exitosa_muestra_exito_y_registra_el_traslado() = runTest {
+    fun ruta_exitosa_muestra_exito_sin_registrar_traslado() = runTest {
         val vm = crear()
         runCurrent()
         vm.seleccionarHospital(HOSPITAL_PRUEBA)
@@ -48,6 +49,129 @@ class MapaViewModelTest {
         val estado = vm.uiState.value.estado
         assertIs<EstadoPantalla.Exito>(estado)
         assertEquals(HOSPITAL_PRUEBA.nombre, estado.ruta.destino.nombre)
+        // Solo mirar la ruta no es un traslado.
+        assertEquals(0, cache.traslados.size)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun al_reabrir_la_app_retoma_el_traslado_a_medias() = runTest {
+        val prefs = PreferenciasMapaEnMemoria()
+        val antes = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            antes.seleccionarHospital(HOSPITAL_PRUEBA)
+            runCurrent()
+            // "Ir ahora": el viaje empieza con el primer punto GPS real
+            antes.actualizarUbicacionReal(LatLon(-16.30, -71.60))
+            runCurrent()
+        } finally {
+            antes.viewModelScope.cancel()
+        }
+
+        // "Android cerro la app": un ViewModel nuevo con las mismas preferencias y Room.
+        val despues = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            val estado = despues.uiState.value.estado
+            assertIs<EstadoPantalla.Exito>(estado)
+            assertEquals(HOSPITAL_PRUEBA.nombre, estado.ruta.destino.nombre)
+            assertTrue(despues.uiState.value.trasladoRetomado)
+        } finally {
+            despues.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun solo_mirar_la_ruta_no_deja_nada_que_retomar() = runTest {
+        val prefs = PreferenciasMapaEnMemoria()
+        val antes = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            antes.seleccionarHospital(HOSPITAL_PRUEBA)
+            runCurrent()
+        } finally {
+            antes.viewModelScope.cancel()
+        }
+
+        val despues = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            assertIs<EstadoPantalla.Vacio>(despues.uiState.value.estado)
+        } finally {
+            despues.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun terminar_el_viaje_no_deja_nada_que_retomar() = runTest {
+        val prefs = PreferenciasMapaEnMemoria()
+        val antes = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            antes.seleccionarHospital(HOSPITAL_PRUEBA)
+            runCurrent()
+            antes.cerrarPanel()
+            runCurrent()
+        } finally {
+            antes.viewModelScope.cancel()
+        }
+
+        val despues = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            assertIs<EstadoPantalla.Vacio>(despues.uiState.value.estado)
+        } finally {
+            despues.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun el_paramedico_queda_recordado_hasta_cambiar_de_rol() = runTest {
+        val prefs = PreferenciasMapaEnMemoria()
+        val primera = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            primera.recordarParamedico(true)
+            runCurrent()
+        } finally {
+            primera.viewModelScope.cancel()
+        }
+
+        val segunda = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            assertTrue(segunda.uiState.value.paramedicoRecordado)
+            segunda.recordarParamedico(false)
+            // cambia al toque, sin esperar a que se guarde
+            assertEquals(false, segunda.uiState.value.paramedicoRecordado)
+            runCurrent()
+        } finally {
+            segunda.viewModelScope.cancel()
+        }
+
+        val tercera = MapaViewModel(ApioRepository(api, cache), prefs)
+        try {
+            runCurrent()
+            assertEquals(false, tercera.uiState.value.paramedicoRecordado)
+        } finally {
+            tercera.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun el_gps_real_registra_un_solo_traslado_por_viaje() = runTest {
+        val vm = crear()
+        runCurrent()
+        vm.seleccionarHospital(HOSPITAL_PRUEBA)
+        runCurrent()
+
+        // Dos puntos GPS lejos del hospital: un solo traslado.
+        vm.actualizarUbicacionReal(LatLon(-16.30, -71.60))
+        runCurrent()
+        vm.actualizarUbicacionReal(LatLon(-16.31, -71.60))
+        runCurrent()
+
         assertEquals(1, cache.traslados.size)
         vm.viewModelScope.cancel()
     }

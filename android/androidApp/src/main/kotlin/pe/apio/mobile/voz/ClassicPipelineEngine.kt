@@ -29,10 +29,14 @@ class ClassicPipelineEngine : VoiceReportEngine {
     override val reporte: StateFlow<ReportePrehospitalario> = _reporte.asStateFlow()
 
     override suspend fun iniciar(contexto: ContextoReporte) {
-        _reporte.value = ReportePrehospitalario(contexto.hospitalDestino, contexto.etaMinutos)
+        _reporte.update { it.paraNuevaSesion(contexto) }
         _estadoSesion.value = EstadoSesionVoz.Error(
             "El pipeline clasico (Fase 3) todavia no esta implementado.",
         )
+    }
+
+    override fun restaurar(borrador: ReportePrehospitalario) {
+        _reporte.value = borrador
     }
 
     override suspend fun detener() {

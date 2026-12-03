@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import pe.apio.mobile.datos.ApioRepository
 import pe.apio.mobile.datos.PreferenciasMapa
@@ -60,6 +61,12 @@ data class MapaUiState(
     val sirenaSincronizada: Boolean = false,
     val ahorroDatos: Boolean = false,
     val vozReporteId: String = pe.apio.mobile.voz.VocesDisponibles.PORDEFECTO,
+    // true cuando al abrir la app se retomo un traslado que habia quedado a
+    // medias: la pantalla vuelve a prender el GPS real (modo conduccion) y
+    // llama a confirmarTrasladoRetomado().
+    val trasladoRetomado: Boolean = false,
+    // El paramedico ya entro antes: la app salta el login (ver App).
+    val paramedicoRecordado: Boolean = false,
 )
 
 /** Estado de la recomendacion del LLM (Gemini, via backend). Si no esta
@@ -142,6 +149,11 @@ class MapaViewModel(
         viewModelScope.launch {
             preferencias.vozReporteId.collect { id -> _uiState.update { it.copy(vozReporteId = id) } }
         }
+        viewModelScope.launch {
+            preferencias.paramedicoRecordado.collect { recordado ->
+                _uiState.update { it.copy(paramedicoRecordado = recordado) }
+            }
+        }
     }
 
     // ---- Eventos que llegan desde la UI ----
@@ -208,6 +220,7 @@ class MapaViewModel(
 
     fun seleccionarHospital(hospital: Hospital) {
         rutaJob?.cancel()
+        trasladoRegistrado = null
         origenUltimoRecalculo = _uiState.value.origen
         reiniciarRecomendacion()
         _uiState.update {
@@ -219,10 +232,10 @@ class MapaViewModel(
                 val ruta = repositorio.obtenerRuta(origen, hospital)
                 _uiState.update { it.copy(estado = EstadoPantalla.Exito(ruta)).conRiesgoRecalculado() }
                 revisarRecomendacion()
-                registrarEnHistorial(ruta)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                recordarDestino(null)
                 _uiState.update {
                     it.copy(
                         estado = EstadoPantalla.Error(
@@ -237,6 +250,7 @@ class MapaViewModel(
 
     fun moverOrigen(nuevoOrigen: LatLon) {
         rutaJob?.cancel()
+        recordarDestino(null)
         reiniciarRecomendacion()
         _uiState.update {
             it.copy(origen = nuevoOrigen, estado = EstadoPantalla.Vacio, riesgo = null, recomendacion = null)
@@ -246,6 +260,16 @@ class MapaViewModel(
     // Ultimo punto desde el que se recalculo la ruta con el GPS real.
     private var origenUltimoRecalculo: LatLon? = null
     private var gpsJob: Job? = null
+
+    // Destino del traslado ya guardado en el historial (uno por viaje, no uno
+    // por cada recalculo de la ruta). Se limpia al elegir otro hospital.
+    private var trasladoRegistrado: String? = null
+
+    // Va despues de las propiedades que usa (trasladoRegistrado, gpsJob...):
+    // los init y los inicializadores corren en el orden en que se declaran.
+    init {
+        retomarTrasladoGuardado()
+    }
 
     /**
      * Posicion GPS real (SeguimientoUbicacionServicio). A diferencia de
@@ -266,6 +290,17 @@ class MapaViewModel(
         }
         val exito = _uiState.value.estado as? EstadoPantalla.Exito ?: return
 
+        // El traslado empieza de verdad con el primer punto GPS real sobre una
+        // ruta activa ("Ir ahora"); solo mirar la ruta de un hospital ya no
+        // suma un traslado al historial.
+        if (trasladoRegistrado != exito.ruta.destino.nombre) {
+            trasladoRegistrado = exito.ruta.destino.nombre
+            registrarEnHistorial(exito.ruta)
+            // Solo un viaje empezado se retoma al reabrir la app; mirar la
+            // ruta de un hospital no prende el GPS la proxima vez.
+            recordarDestino(exito.ruta.destino.nombre)
+        }
+
         // Llegada: a pocos metros del hospital o del final de la ruta (la
         // puerta por donde entra la ambulancia) el traslado se cierra solo.
         val hospital = exito.ruta.destino
@@ -276,6 +311,7 @@ class MapaViewModel(
         )
         if (faltanM < DISTANCIA_LLEGADA_M) {
             rutaJob?.cancel()
+            recordarDestino(null)
             gpsJob?.cancel()
             reiniciarRecomendacion()
             _uiState.update {
@@ -321,14 +357,76 @@ class MapaViewModel(
 
     fun cerrarPanel() {
         rutaJob?.cancel()
+        recordarDestino(null)
         reiniciarRecomendacion()
         _uiState.update { it.copy(estado = EstadoPantalla.Vacio, riesgo = null, recomendacion = null) }
     }
 
+    // ---- Traslado a medias (la app se cerro durante el viaje) ----
+
+    /** "Ingresar" como paramedico (true) o "Cambiar de rol" en Perfil (false).
+     * El estado cambia al toque, antes de que DataStore termine de guardar:
+     * si no, al volver al login la app lo veria todavia recordado y saltaria
+     * otra vez al mapa. */
+    fun recordarParamedico(recordado: Boolean) {
+        _uiState.update { it.copy(paramedicoRecordado = recordado) }
+        viewModelScope.launch {
+            try {
+                preferencias.guardarParamedicoRecordado(recordado)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun confirmarTrasladoRetomado() {
+        _uiState.update { it.copy(trasladoRetomado = false) }
+    }
+
+    private fun recordarDestino(nombre: String?) {
+        viewModelScope.launch {
+            try {
+                preferencias.guardarDestinoActivo(nombre)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // best-effort: sin esto solo se pierde poder retomar el viaje
+            }
+        }
+    }
+
+    /** Si al cerrarse la app habia una ruta activa, la vuelve a mostrar con la
+     * copia de Room (sin esperar a la red); el sondeo de 25 s y el GPS real la
+     * actualizan despues desde la posicion actual. */
+    private fun retomarTrasladoGuardado() {
+        viewModelScope.launch {
+            try {
+                val nombre = preferencias.destinoActivo.first() ?: return@launch
+                val ruta = repositorio.obtenerRutaGuardada(nombre)
+                if (ruta == null) {
+                    recordarDestino(null)
+                    return@launch
+                }
+                // Si el usuario ya eligio otra cosa mientras tanto, no se pisa.
+                if (_uiState.value.estado !is EstadoPantalla.Vacio) return@launch
+                // Es el mismo viaje: no suma otro traslado al historial.
+                trasladoRegistrado = nombre
+                _uiState.update {
+                    it.copy(estado = EstadoPantalla.Exito(ruta), trasladoRetomado = true).conRiesgoRecalculado()
+                }
+                revisarRecomendacion()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     // ---- Historial de traslados ----
 
-    /** Cada ruta elegida por el usuario queda como un traslado en el
-     * historial local (no los refrescos automaticos de 25 s). */
+    /** Un traslado por viaje real (ver [actualizarUbicacionReal]), no por
+     * cada ruta consultada ni por los refrescos automaticos de 25 s. */
     private fun registrarEnHistorial(ruta: EstadoRuta) {
         viewModelScope.launch {
             try {

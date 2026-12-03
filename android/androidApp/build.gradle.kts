@@ -20,6 +20,11 @@ val claveTomTom: String = propiedadesLocales.getProperty("TOMTOM_KEY", "").trim(
 val urlGateway: String = propiedadesLocales.getProperty("GATEWAY_URL", "").trim()
     .ifEmpty { "http://10.0.2.2:8080" }
 
+// OAuth client ID de tipo "Web" (Google Cloud) para "Continuar con Google" en
+// el login de conductor/despacho. Es el mismo GOOGLE_CLIENT_ID del auth-service.
+// Vacio = el boton de Google no aparece.
+val clienteWebGoogle: String = propiedadesLocales.getProperty("GOOGLE_WEB_CLIENT_ID", "").trim()
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
@@ -73,6 +78,11 @@ dependencies {
     // Preferencia persistida (on/off de la capa de trafico en el mapa)
     implementation(libs.androidx.datastore.preferences)
 
+    // Login con las cuentas de Google del telefono (Credential Manager)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.playServicesAuth)
+    implementation(libs.googleid)
+
     // Firebase AI Logic (Gemini Live API para el reporte de voz, Fase 2).
     // App Check es obligatorio desde jul-2026; el proveedor "debug" es solo
     // para desarrollo, nunca debe ir en un build de produccion.
@@ -97,6 +107,7 @@ android {
         buildConfigField("String", "MAPTILER_KEY", "\"$claveMapTiler\"")
         buildConfigField("String", "TOMTOM_KEY", "\"$claveTomTom\"")
         buildConfigField("String", "GATEWAY_URL", "\"$urlGateway\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$clienteWebGoogle\"")
     }
     packaging {
         resources {

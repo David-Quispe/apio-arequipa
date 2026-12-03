@@ -11,6 +11,7 @@ import pe.apio.mobile.modelo.AmbulanciaDto
 import pe.apio.mobile.modelo.EmergenciaDto
 import pe.apio.mobile.modelo.SesionDespacho
 import pe.apio.mobile.red.DespachoApi
+import pe.apio.mobile.red.DespachoApiException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -22,6 +23,14 @@ private class DespachoFalso(var rol: String = "DESPACHADOR") : DespachoApi {
 
     override suspend fun login(email: String, password: String) =
         SesionDespacho(token = "t", id = 1, nombre = "Central", email = email, rol = rol)
+
+    // Imita POST /auth/google: solo un token "valido" corresponde a un correo registrado.
+    override suspend fun loginGoogle(idToken: String) =
+        if (idToken == "valido") {
+            SesionDespacho(token = "t", id = 1, nombre = "Central", email = "central@gmail.com", rol = rol)
+        } else {
+            throw DespachoApiException("Tu cuenta de Google no esta registrada en APIO", 401)
+        }
 
     override suspend fun miAmbulancia(token: String): AmbulanciaDto = error("no se usa")
 
@@ -66,6 +75,42 @@ class CentralViewModelTest {
         runCurrent()
 
         assertNull(vm.uiState.value.sesion)
+    }
+
+    @Test
+    fun googleConCorreoNoRegistradoMuestraElMensajeDelServidor() = runTest(dispatcher) {
+        val vm = CentralViewModel(api)
+
+        vm.iniciarSesionGoogle("otro")
+        runCurrent()
+
+        assertNull(vm.uiState.value.sesion)
+        assertEquals(false, vm.uiState.value.cargando)
+        assertEquals("Tu cuenta de Google no esta registrada en APIO", vm.uiState.value.mensaje)
+    }
+
+    @Test
+    fun googleConCorreoRegistradoEntraALaCentral() = runTest(dispatcher) {
+        val vm = CentralViewModel(api)
+
+        vm.iniciarSesionGoogle("valido")
+        runCurrent()
+
+        try {
+            assertEquals("central@gmail.com", vm.uiState.value.sesion?.email)
+        } finally {
+            vm.cerrarSesion()
+        }
+    }
+
+    @Test
+    fun falloDelSelectorDeCuentasSeMuestraSinCrash() = runTest(dispatcher) {
+        val vm = CentralViewModel(api)
+
+        vm.mostrarError("No hay cuentas de Google en este telefono")
+
+        assertNull(vm.uiState.value.sesion)
+        assertEquals("No hay cuentas de Google en este telefono", vm.uiState.value.mensaje)
     }
 
     @Test

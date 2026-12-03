@@ -114,13 +114,25 @@ class DespachoViewModel(
         }
     }
 
-    fun iniciarSesion(email: String, password: String) {
+    fun iniciarSesion(email: String, password: String) =
+        entrar(mensaje401 = "Correo o contrasena incorrectos") { it.login(email.trim(), password) }
+
+    /** [idToken] sale del selector de cuentas de Google del telefono. Si el
+     * correo no esta registrado, el backend responde 401 con un mensaje claro. */
+    fun iniciarSesionGoogle(idToken: String) = entrar(mensaje401 = null) { it.loginGoogle(idToken) }
+
+    /** Error que ocurrio antes de llegar al backend (ej. el selector de cuentas). */
+    fun mostrarError(mensaje: String) {
+        _uiState.update { it.copy(cargando = false, mensaje = mensaje) }
+    }
+
+    private fun entrar(mensaje401: String?, pedirSesion: suspend (DespachoApi) -> SesionDespacho) {
         val servicio = api ?: return
         if (_uiState.value.cargando) return
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, mensaje = null) }
             try {
-                val sesion = servicio.login(email.trim(), password)
+                val sesion = pedirSesion(servicio)
                 if (sesion.rol != "CONDUCTOR") {
                     _uiState.update {
                         it.copy(cargando = false, mensaje = "Esta pantalla es para conductores (tu rol es ${sesion.rol})")
@@ -134,7 +146,7 @@ class DespachoViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DespachoApiException) {
-                val texto = if (e.codigo == 401) "Correo o contrasena incorrectos" else e.message
+                val texto = if (e.codigo == 401 && mensaje401 != null) mensaje401 else e.message
                 _uiState.update { it.copy(cargando = false, mensaje = texto) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(cargando = false, mensaje = "No se pudo conectar con el servidor") }
@@ -173,7 +185,7 @@ class DespachoViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DespachoApiException) {
-                if (e.codigo == 401) cerrarSesion("Tu sesion expiro, inicia sesion otra vez")
+                if (e.codigo == 401) cerrarSesion("Tu sesión expiró, inicia sesión otra vez")
                 else _uiState.update { it.copy(cargando = false, mensaje = e.message) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(cargando = false, mensaje = "No se pudo actualizar la emergencia") }
@@ -221,7 +233,7 @@ class DespachoViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DespachoApiException) {
-                if (e.codigo == 401) cerrarSesion("Tu sesion expiro, inicia sesion otra vez")
+                if (e.codigo == 401) cerrarSesion("Tu sesión expiró, inicia sesión otra vez")
             } catch (_: Exception) {
                 // sin red: se reintenta con la proxima posicion
             }
@@ -314,7 +326,7 @@ class DespachoViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: DespachoApiException) {
-            if (e.codigo == 401) cerrarSesion("Tu sesion expiro, inicia sesion otra vez")
+            if (e.codigo == 401) cerrarSesion("Tu sesión expiró, inicia sesión otra vez")
         } catch (_: Exception) {
             // sin red: queda lo ultimo que se sabia y el sondeo reintenta
         }
