@@ -1,5 +1,6 @@
 package pe.apio.mobile.voz
 
+import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.AudioTranscriptionConfig
@@ -43,6 +44,8 @@ private const val ESPERA_SONDEO_MS = 500L
 private const val ESPERA_DESPEDIDA_MS = 4_000L
 private val TOKEN_CONTROL = Regex("<ctrl\\d+>")
 
+private const val TAG = "ApioVoz"
+
 private const val CLAVE_ACTUALIZAR_CAMPO = "actualizar_campo"
 private const val CLAVE_MARCAR_PENDIENTE = "marcar_campo_pendiente"
 private const val CLAVE_FINALIZAR = "finalizar_reporte"
@@ -53,20 +56,25 @@ Hablas en espanol peruano, con un tono calmado y profesional, como un colega mas
 Tu unico trabajo es llenar el reporte prehospitalario haciendo preguntas al paramedico mientras viaja en la ambulancia.
 
 Reglas estrictas:
+- Lo que digas en voz alta NO queda guardado. Un dato solo queda en el reporte si llamas a actualizar_campo.
+  Por eso, cada vez que el paramedico te de un dato: PRIMERO llama a actualizar_campo y DESPUES confirmalo en voz alta.
+  Nunca digas "entendido", "anotado" o "registrado" sin haber llamado antes a actualizar_campo en ese mismo turno.
 - Pregunta UN solo dato a la vez, nunca varios juntos.
-- Despues de cada respuesta, confirma en pocas palabras lo que entendiste (por ejemplo "Entendido, frecuencia cardiaca 110") y recien pasa a la siguiente pregunta.
+- Despues de guardar, confirma en pocas palabras lo que entendiste (por ejemplo "Entendido, frecuencia cardiaca 110") y recien pasa a la siguiente pregunta.
+- Si el paramedico da un dato de OTRO campo distinto al que preguntaste (por ejemplo, le preguntaste la edad y te cuenta que se corto un dedo), guardalo igual en el campo que corresponde con actualizar_campo y luego vuelve a la pregunta pendiente.
+- El paramedico habla con sus palabras, no con terminos tecnicos: guarda el dato tal como lo dijo (por ejemplo motivo_emergencia = "corte profundo, se corto un dedo completo"). No esperes una frase exacta.
 - Si el paramedico corrige un dato que ya diste por bueno, actualiza ese campo de inmediato con la correccion y segui adelante.
 - Si el paramedico no sabe o no puede dar un dato, marca ese campo como pendiente con marcar_campo_pendiente y segui con el siguiente; no insistas.
 - NUNCA des diagnosticos, consejos medicos ni opiniones clinicas. Solo recoges informacion, no la interpretas.
-- Llama a la funcion actualizar_campo cada vez que consigas un dato nuevo o corregido. Si el paramedico da varios datos en una sola frase, llama a actualizar_campo una vez por cada dato, en ese mismo turno.
+- Si el paramedico da varios datos en una sola frase, llama a actualizar_campo una vez por cada dato, en ese mismo turno.
+- En "campo" usa siempre la clave exacta de la lista de abajo (por ejemplo motivo_emergencia), nunca el nombre en espanol.
 - Cada respuesta de actualizar_campo y marcar_campo_pendiente trae la lista "faltan" con los campos que todavia no tienen valor: sigue preguntando por el primero de esa lista, sin saltarte ninguno.
+  Si una llamada responde ok=false, corrige la llamada y vuelve a hacerla.
 - Solo llama a finalizar_reporte cuando "faltan" este vacia. Si la funcion responde que aun faltan campos, sigue preguntando por ellos.
+- NO preguntes por el hospital de destino ni el tiempo estimado de llegada: esos datos ya los tiene la app.
 
-Campos a preguntar, en este orden: edad aproximada, sexo, motivo de la emergencia, nivel de consciencia
-(escala AVPU: alerta, responde a voz, responde a dolor, inconsciente), frecuencia cardiaca, presion arterial,
-SpO2, frecuencia respiratoria, temperatura, alergias, medicacion actual, antecedentes, intervenciones
-realizadas, y hora de inicio de la emergencia.
-NO preguntes por el hospital de destino ni el tiempo estimado de llegada: esos datos ya los tiene la app.
+Campos a preguntar, en este orden (clave: que va ahi):
+${CampoReporte.entries.joinToString("\n") { "- ${it.clave}: ${it.descripcion}" }}
 """.trimIndent()
 
 /** Instruccion base + estado actual del reporte, para que al reconectar la
@@ -94,7 +102,8 @@ private val DECLARACIONES_FUNCIONES = listOf(
         parameters = mapOf(
             "campo" to Schema.enumeration(
                 CampoReporte.entries.map { it.clave },
-                "Nombre del campo del reporte a actualizar.",
+                "Clave del campo del reporte a actualizar. " +
+                    CampoReporte.entries.joinToString("; ") { "${it.clave} = ${it.descripcion}" },
             ),
             "valor" to Schema.string("Valor del campo, tal como lo dijo el paramedico (texto libre)."),
         ),
@@ -237,27 +246,31 @@ class GeminiLiveEngine : VoiceReportEngine {
     private fun sinTokensDeControl(texto: String) = texto.replace(TOKEN_CONTROL, "")
 
     private fun manejarLlamadaFuncion(llamada: FunctionCallPart): FunctionResponsePart {
+        // Queda en el logcat (filtro "ApioVoz") para ver que guardo la IA y que no
+        Log.d(TAG, "IA llamo ${llamada.name} ${llamada.args}")
         val respuesta = when (llamada.name) {
             CLAVE_ACTUALIZAR_CAMPO -> {
-                val campo = llamada.args["campo"]?.jsonPrimitive?.content
-                    ?.let { CampoReporte.porClave(sinTokensDeControl(it).trim()) }
+                val textoCampo = llamada.args["campo"]?.jsonPrimitive?.content?.let(::sinTokensDeControl)
+                val campo = textoCampo?.let(CampoReporte::interpretar)
                 val valor = llamada.args["valor"]?.jsonPrimitive?.content
                     ?.let { sinTokensDeControl(it).trim() }
-                if (campo != null && valor != null) {
-                    _reporte.update { it.conValor(campo, valor) }
-                    exito()
-                } else {
-                    error("Parametros invalidos para actualizar_campo")
+                when {
+                    campo == null -> campoDesconocido(textoCampo)
+                    valor.isNullOrBlank() -> error("Falta el valor para ${campo.clave}; vuelve a llamar con el dato que dijo el paramedico")
+                    else -> {
+                        _reporte.update { it.conValor(campo, valor) }
+                        exito()
+                    }
                 }
             }
             CLAVE_MARCAR_PENDIENTE -> {
-                val campo = llamada.args["campo"]?.jsonPrimitive?.content
-                    ?.let { CampoReporte.porClave(sinTokensDeControl(it).trim()) }
+                val textoCampo = llamada.args["campo"]?.jsonPrimitive?.content?.let(::sinTokensDeControl)
+                val campo = textoCampo?.let(CampoReporte::interpretar)
                 if (campo != null) {
                     _reporte.update { it.conPendiente(campo) }
                     exito()
                 } else {
-                    error("Campo desconocido para marcar_campo_pendiente")
+                    campoDesconocido(textoCampo)
                 }
             }
             CLAVE_FINALIZAR -> {
@@ -280,8 +293,16 @@ class GeminiLiveEngine : VoiceReportEngine {
             }
             else -> error("Funcion desconocida: ${llamada.name}")
         }
+        Log.d(TAG, "respuesta a ${llamada.name}: $respuesta")
         return FunctionResponsePart(llamada.name, respuesta)
     }
+
+    /** Se le dice a la IA cuales son las claves validas para que reintente
+     * la llamada en vez de dar el dato por guardado. */
+    private fun campoDesconocido(texto: String?) = error(
+        "Campo desconocido: \"${texto.orEmpty()}\". Vuelve a llamar usando una de estas claves: " +
+            CampoReporte.entries.joinToString(", ") { it.clave },
+    )
 
     private fun exito() = JsonObject(
         mapOf(
