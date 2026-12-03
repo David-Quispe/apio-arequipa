@@ -39,7 +39,7 @@ class MapaViewModelTest {
         MapaViewModel(ApioRepository(api, cacheStore))
 
     @Test
-    fun ruta_exitosa_muestra_exito_y_registra_el_traslado() = runTest {
+    fun ruta_exitosa_muestra_exito_sin_registrar_traslado() = runTest {
         val vm = crear()
         runCurrent()
         vm.seleccionarHospital(HOSPITAL_PRUEBA)
@@ -48,6 +48,24 @@ class MapaViewModelTest {
         val estado = vm.uiState.value.estado
         assertIs<EstadoPantalla.Exito>(estado)
         assertEquals(HOSPITAL_PRUEBA.nombre, estado.ruta.destino.nombre)
+        // Solo mirar la ruta no es un traslado.
+        assertEquals(0, cache.traslados.size)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun el_gps_real_registra_un_solo_traslado_por_viaje() = runTest {
+        val vm = crear()
+        runCurrent()
+        vm.seleccionarHospital(HOSPITAL_PRUEBA)
+        runCurrent()
+
+        // Dos puntos GPS lejos del hospital: un solo traslado.
+        vm.actualizarUbicacionReal(LatLon(-16.30, -71.60))
+        runCurrent()
+        vm.actualizarUbicacionReal(LatLon(-16.31, -71.60))
+        runCurrent()
+
         assertEquals(1, cache.traslados.size)
         vm.viewModelScope.cancel()
     }

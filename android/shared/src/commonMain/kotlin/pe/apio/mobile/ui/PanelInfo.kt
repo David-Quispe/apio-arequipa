@@ -450,10 +450,12 @@ private fun ContenidoNavegacion(
                     modifier = Modifier.padding(bottom = 7.dp),
                 )
             }
+            // Dos lineas: con una sola, "CLINICA SAN JUAN DE DIOS" quedaba en
+            // "CLINICA SAN JUA..." y el conductor no veia a donde iba.
             Text(
                 ruta.destino.nombre,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

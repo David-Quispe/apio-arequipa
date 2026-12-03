@@ -208,6 +208,7 @@ class MapaViewModel(
 
     fun seleccionarHospital(hospital: Hospital) {
         rutaJob?.cancel()
+        trasladoRegistrado = null
         origenUltimoRecalculo = _uiState.value.origen
         reiniciarRecomendacion()
         _uiState.update {
@@ -219,7 +220,6 @@ class MapaViewModel(
                 val ruta = repositorio.obtenerRuta(origen, hospital)
                 _uiState.update { it.copy(estado = EstadoPantalla.Exito(ruta)).conRiesgoRecalculado() }
                 revisarRecomendacion()
-                registrarEnHistorial(ruta)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -247,6 +247,10 @@ class MapaViewModel(
     private var origenUltimoRecalculo: LatLon? = null
     private var gpsJob: Job? = null
 
+    // Destino del traslado ya guardado en el historial (uno por viaje, no uno
+    // por cada recalculo de la ruta). Se limpia al elegir otro hospital.
+    private var trasladoRegistrado: String? = null
+
     /**
      * Posicion GPS real (SeguimientoUbicacionServicio). A diferencia de
      * [moverOrigen] (tocar el mapa), NO borra la ruta activa: mueve la
@@ -265,6 +269,14 @@ class MapaViewModel(
             )
         }
         val exito = _uiState.value.estado as? EstadoPantalla.Exito ?: return
+
+        // El traslado empieza de verdad con el primer punto GPS real sobre una
+        // ruta activa ("Ir ahora"); solo mirar la ruta de un hospital ya no
+        // suma un traslado al historial.
+        if (trasladoRegistrado != exito.ruta.destino.nombre) {
+            trasladoRegistrado = exito.ruta.destino.nombre
+            registrarEnHistorial(exito.ruta)
+        }
 
         // Llegada: a pocos metros del hospital o del final de la ruta (la
         // puerta por donde entra la ambulancia) el traslado se cierra solo.
@@ -327,8 +339,8 @@ class MapaViewModel(
 
     // ---- Historial de traslados ----
 
-    /** Cada ruta elegida por el usuario queda como un traslado en el
-     * historial local (no los refrescos automaticos de 25 s). */
+    /** Un traslado por viaje real (ver [actualizarUbicacionReal]), no por
+     * cada ruta consultada ni por los refrescos automaticos de 25 s. */
     private fun registrarEnHistorial(ruta: EstadoRuta) {
         viewModelScope.launch {
             try {
