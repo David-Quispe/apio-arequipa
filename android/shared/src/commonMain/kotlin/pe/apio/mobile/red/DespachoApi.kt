@@ -16,6 +16,11 @@ class DespachoApiException(message: String, val codigo: Int = 0) : Exception(mes
 interface DespachoApi {
     suspend fun login(email: String, password: String): SesionDespacho
 
+    /** Login con una cuenta de Google del telefono (POST /auth/google). El
+     * backend solo acepta correos ya registrados en APIO. */
+    suspend fun loginGoogle(idToken: String): SesionDespacho =
+        throw DespachoApiException("El inicio de sesion con Google no esta disponible")
+
     /** La ambulancia asignada a este conductor (GET /api/flota/ambulancias/mia). */
     suspend fun miAmbulancia(token: String): AmbulanciaDto
 

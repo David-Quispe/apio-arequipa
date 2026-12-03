@@ -9,6 +9,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class LoginDespachoRequest(val email: String, val password: String)
 
+/** Cuerpo de POST /auth/google: el ID token de la cuenta de Google elegida. */
+@Serializable
+data class LoginGoogleRequest(val idToken: String)
+
 /** Respuesta de POST /auth/login: el JWT y el rol (ADMIN, DESPACHADOR o CONDUCTOR). */
 @Serializable
 data class SesionDespacho(

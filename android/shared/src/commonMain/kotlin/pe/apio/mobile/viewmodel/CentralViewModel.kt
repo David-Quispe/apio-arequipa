@@ -54,13 +54,23 @@ class CentralViewModel(
         }
     }
 
-    fun iniciarSesion(email: String, password: String) {
+    fun iniciarSesion(email: String, password: String) =
+        entrar(mensaje401 = "Correo o contrasena incorrectos") { it.login(email.trim(), password) }
+
+    /** Ver [DespachoViewModel.iniciarSesionGoogle]. */
+    fun iniciarSesionGoogle(idToken: String) = entrar(mensaje401 = null) { it.loginGoogle(idToken) }
+
+    fun mostrarError(mensaje: String) {
+        _uiState.update { it.copy(cargando = false, mensaje = mensaje) }
+    }
+
+    private fun entrar(mensaje401: String?, pedirSesion: suspend (DespachoApi) -> SesionDespacho) {
         val servicio = api ?: return
         if (_uiState.value.cargando) return
         _uiState.update { it.copy(cargando = true, mensaje = null) }
         viewModelScope.launch {
             try {
-                val sesion = servicio.login(email.trim(), password)
+                val sesion = pedirSesion(servicio)
                 if (sesion.rol !in ROLES_CENTRAL) {
                     _uiState.update {
                         it.copy(cargando = false, mensaje = "Esta pantalla es para despachadores (tu rol es ${sesion.rol})")
@@ -73,7 +83,7 @@ class CentralViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DespachoApiException) {
-                val texto = if (e.codigo == 401) "Correo o contrasena incorrectos" else e.message
+                val texto = if (e.codigo == 401 && mensaje401 != null) mensaje401 else e.message
                 _uiState.update { it.copy(cargando = false, mensaje = texto) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(cargando = false, mensaje = "No se pudo conectar con el servidor") }
