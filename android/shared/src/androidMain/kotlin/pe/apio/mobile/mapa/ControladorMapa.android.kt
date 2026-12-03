@@ -91,6 +91,9 @@ private const val INCLINACION_NAVEGACION = 55.0
 // posicion GPS a la siguiente.
 private const val DURACION_MOVIMIENTO_MS = 900
 private const val DURACION_CAMBIO_CAMARA_MS = 1000
+// Pausa antes de reencuadrar por un cambio de alto de la hoja (deja
+// terminar el arrastre en vez de mover la camara a cada pixel).
+private const val ESPERA_REENCUADRE_MS = 250L
 
 // Un cambio de posicion mas grande que esto no es "avanzar": es un salto
 // (primer fix del GPS, tocar el mapa lejos) y se aplica sin animar.
@@ -168,6 +171,20 @@ internal class ControladorMapa(
     private var traficoActivo = false
     private var tresDActivo = false
 
+    // encuadrarRuta() se pidio cuando el mapa todavia no existia o no tenia
+    // tamano (pasa siempre en el minimapa del detalle): se hace apenas se pueda.
+    private var encuadrePendiente = false
+
+    // El ultimo encuadre lo hizo la app (no el dedo del usuario) y con que
+    // margen inferior: si despues la hoja de ruta cambia de alto (se mide
+    // tarde, o el usuario la arrastra) se vuelve a encuadrar para que el
+    // hospital no quede tapado por la hoja.
+    private var encuadreAutomatico = false
+    private var margenUltimoEncuadre = 0
+    private val tareaReencuadre = Runnable {
+        if (!destruido && encuadreAutomatico && !modoNavegacion) encuadrarRuta()
+    }
+
     // Ambulancia: donde esta dibujada ahora (se anima) y hacia donde va
     private var posicionDibujada = origenInicial
     private var rumboDibujado = rumboInicial
@@ -216,6 +233,13 @@ internal class ControladorMapa(
             // actualizar() pudo haber pedido el modo navegacion antes de que
             // el mapa existiera: se aplica ahora, sin animacion.
             if (modoNavegacion && siguiendoCamara) camaraDeNavegacion(0, suave = false)
+            // configurarMapa() acaba de poner la camara guardada del mapa
+            // anterior (la del mapa principal): sin esto el minimapa quedaba
+            // centrado en la ambulancia, con el hospital fuera de cuadro.
+            else if (encuadrePendiente) encuadrarRuta()
+        }
+        mapView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (encuadrePendiente && !modoNavegacion) mapView.post { if (!destruido) encuadrarRuta() }
         }
     }
 
@@ -277,6 +301,13 @@ internal class ControladorMapa(
         // al entrar o salir de navegar se cambia entre el sprite plano y el modelo 3D
         if (entroANavegar || salioDeNavegar) pintarAmbulancia()
         this.margenInferiorPx = margenInferiorPx
+        if (modoNavegacion) encuadreAutomatico = false
+        if (!modoNavegacion && encuadreAutomatico && ruta.size >= 2 &&
+            kotlin.math.abs(margenInferior() - margenUltimoEncuadre) > (64 * densidad).toInt()
+        ) {
+            mapView.removeCallbacks(tareaReencuadre)
+            mapView.postDelayed(tareaReencuadre, ESPERA_REENCUADRE_MS)
+        }
 
         if (entroANavegar) {
             mapView.removeCallbacks(tareaDestello)
@@ -305,6 +336,7 @@ internal class ControladorMapa(
         destruido = true
         mapView.removeCallbacks(tareaDestello)
         mapView.removeCallbacks(tareaRefrescoTrafico)
+        mapView.removeCallbacks(tareaReencuadre)
         animador?.cancel()
         animador = null
         mapa?.let { camaraGuardada = it.cameraPosition }
@@ -372,6 +404,8 @@ internal class ControladorMapa(
 
         mapa.addOnCameraMoveStartedListener { motivo ->
             if (motivo == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                encuadreAutomatico = false
+                mapView.removeCallbacks(tareaReencuadre)
                 alMoverCamaraConElDedo()
             }
         }
@@ -707,8 +741,10 @@ internal class ControladorMapa(
 
     // ---------------------------------------------------------- Camara
 
-    /** Margen inferior tapado por la hoja de ruta, acotado para no comerse el mapa. */
-    private fun margenInferior(): Int = margenInferiorPx.coerceIn(0, (mapView.height * 0.45f).toInt())
+    /** Margen inferior tapado por la hoja de ruta, acotado para no comerse el
+     * mapa. El tope era 45 %, pero la hoja abierta ocupa ~56 % de la pantalla
+     * y el hospital quedaba escondido debajo; con 60 % la ruta entra arriba. */
+    private fun margenInferior(): Int = margenInferiorPx.coerceIn(0, (mapView.height * 0.6f).toInt())
 
     /**
      * Camara tipo Google Maps: cerca, inclinada, mirando hacia donde avanza la
@@ -734,16 +770,29 @@ internal class ControladorMapa(
 
     /** Vista de planificacion: plana, norte arriba, con la ruta completa a la vista. */
     private fun encuadrarRuta() {
-        val mapa = mapa ?: return
-        if (ruta.size < 2 || mapView.width == 0 || mapView.height == 0) return
+        if (ruta.size < 2) {
+            encuadrePendiente = false
+            return
+        }
+        val mapa = mapa
+        if (mapa == null || mapView.width == 0 || mapView.height == 0) {
+            encuadrePendiente = true
+            return
+        }
+        encuadrePendiente = false
+        encuadreAutomatico = true
+        margenUltimoEncuadre = margenInferior()
         val limites = LatLngBounds.Builder()
             .includes(ruta.map { it.aLatLng() })
             .include(posicionObjetivo.aLatLng())
             .build()
-        val costado = (48 * densidad).toInt()
-        // arriba estan el buscador y los filtros; abajo, la hoja de ruta
-        val arriba = (150 * densidad).toInt()
-        val abajo = margenInferior() + (32 * densidad).toInt()
+        // En el mapa principal arriba estan el buscador y los filtros (150 dp)
+        // y abajo la hoja de ruta. Esos margenes fijos no caben en un mapa
+        // chico como el del detalle del hospital (160 dp de alto): ahi se
+        // achican en proporcion para que la ruta entera quede a la vista.
+        val costado = minOf((48 * densidad).toInt(), (mapView.width * 0.12f).toInt())
+        val arriba = minOf((150 * densidad).toInt(), (mapView.height * 0.2f).toInt())
+        val abajo = margenInferior() + minOf((32 * densidad).toInt(), (mapView.height * 0.1f).toInt())
         mapa.easeCamera(
             CameraUpdateFactory.newLatLngBounds(limites, 0.0, 0.0, costado, arriba, costado, abajo),
             DURACION_CAMBIO_CAMARA_MS,
