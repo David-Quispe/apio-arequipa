@@ -67,7 +67,21 @@ interface VoiceReportEngine {
 
     /** Edicion manual desde la pantalla (el paramedico corrige un campo a mano). */
     fun editarCampo(campo: CampoReporte, valor: String)
+
+    /** Carga un borrador guardado (Room) como estado inicial del reporte, para
+     * que [iniciar] siga desde ahi en vez de empezar de cero. */
+    fun restaurar(borrador: ReportePrehospitalario)
 }
+
+/** Estado con el que arranca una sesion: conserva lo ya llenado (borrador o
+ * sesion anterior sin terminar) y solo toma hospital/ETA del contexto. Si el
+ * reporte anterior ya se finalizo, empieza uno nuevo. */
+fun ReportePrehospitalario.paraNuevaSesion(contexto: ContextoReporte): ReportePrehospitalario =
+    if (finalizado) {
+        ReportePrehospitalario(contexto.hospitalDestino, contexto.etaMinutos)
+    } else {
+        copy(hospitalDestino = contexto.hospitalDestino, etaMinutos = contexto.etaMinutos)
+    }
 
 /**
  * Motor nulo para @Preview y tests: nunca conecta nada, siempre termina en
@@ -86,8 +100,12 @@ class VoiceReportEngineNulo : VoiceReportEngine {
     override val reporte: StateFlow<ReportePrehospitalario> = _reporte.asStateFlow()
 
     override suspend fun iniciar(contexto: ContextoReporte) {
-        _reporte.value = ReportePrehospitalario(contexto.hospitalDestino, contexto.etaMinutos)
+        _reporte.update { it.paraNuevaSesion(contexto) }
         _estadoSesion.value = EstadoSesionVoz.Error("Motor de voz no configurado")
+    }
+
+    override fun restaurar(borrador: ReportePrehospitalario) {
+        _reporte.value = borrador
     }
 
     override suspend fun detener() {

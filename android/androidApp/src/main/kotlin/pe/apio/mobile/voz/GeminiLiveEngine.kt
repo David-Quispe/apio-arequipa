@@ -138,10 +138,9 @@ class GeminiLiveEngine : VoiceReportEngine {
     override val reporte: StateFlow<ReportePrehospitalario> = _reporte.asStateFlow()
 
     override suspend fun iniciar(contexto: ContextoReporte) {
-        _reporte.value = ReportePrehospitalario(
-            hospitalDestino = contexto.hospitalDestino,
-            etaMinutos = contexto.etaMinutos,
-        )
+        // Conserva el borrador restaurado (o lo ya llenado): instruccionConEstado
+        // le pasa esos datos a la IA para que no los vuelva a preguntar.
+        _reporte.update { it.paraNuevaSesion(contexto) }
         _transcripcion.value = emptyList()
 
         var intento = 0
@@ -206,6 +205,10 @@ class GeminiLiveEngine : VoiceReportEngine {
 
     override fun editarCampo(campo: CampoReporte, valor: String) {
         _reporte.update { it.conValor(campo, valor) }
+    }
+
+    override fun restaurar(borrador: ReportePrehospitalario) {
+        _reporte.value = borrador
     }
 
     /** [entrada] es lo que dijo el paramedico, [salida] lo que responde la IA

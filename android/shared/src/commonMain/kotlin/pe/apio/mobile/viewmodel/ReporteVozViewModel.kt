@@ -44,6 +44,19 @@ class ReporteVozViewModel(
     private var sesionJob: Job? = null
     private var yaEnviado = false
 
+    /** Carga del borrador de Room. Va antes de observar [VoiceReportEngine.reporte]:
+     * si no, la primera emision del motor (reporte vacio) se guardaba encima del
+     * borrador antes de leerlo. [iniciarSesion] tambien la espera, para que el
+     * motor arranque con el borrador y no con un reporte vacio. */
+    private val restauracion: Job = viewModelScope.launch {
+        try {
+            repositorio.obtenerBorradorReporte()?.let { borrador -> motor.restaurar(borrador) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
     init {
         viewModelScope.launch {
             motor.estadoSesion.collect { estado -> _uiState.update { it.copy(estadoSesion = estado) } }
@@ -52,6 +65,7 @@ class ReporteVozViewModel(
             motor.transcripcion.collect { lista -> _uiState.update { it.copy(transcripcion = lista) } }
         }
         viewModelScope.launch {
+            restauracion.join()
             motor.reporte.collect { reporte ->
                 _uiState.update { it.copy(reporte = reporte) }
                 guardarBorrador(reporte)
@@ -59,17 +73,6 @@ class ReporteVozViewModel(
                     yaEnviado = true
                     intentarEnviar(reporte)
                 }
-            }
-        }
-        // Retoma el borrador local (ej. la app se cerro a medio reporte).
-        viewModelScope.launch {
-            try {
-                repositorio.obtenerBorradorReporte()?.let { borrador ->
-                    _uiState.update { it.copy(reporte = borrador) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
             }
         }
     }
@@ -85,6 +88,7 @@ class ReporteVozViewModel(
         _uiState.update { it.copy(envioFallo = false) }
         sesionJob = viewModelScope.launch {
             try {
+                restauracion.join()
                 motor.iniciar(contexto)
             } catch (e: CancellationException) {
                 throw e
